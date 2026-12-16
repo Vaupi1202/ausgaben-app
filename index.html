@@ -192,6 +192,21 @@ nav .thumb{top:5px;bottom:5px;background:var(--fill);box-shadow:none}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:12px;height:3px;border-radius:2px;display:inline-block}
 /* budget + settings */
+.hero{padding:16px}
+.hero .big{font-size:40px;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:2px 0 8px;font-variant-numeric:tabular-nums}
+.hero .row{font-size:15px;padding:2px 0;font-variant-numeric:tabular-nums}
+.pi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 16px;min-height:48px;background:var(--card)}
+.pi .sp{min-width:0}
+.pi .sp small{display:block;font-size:13px;color:var(--mute)}
+.pi .v{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pi.off .sp,.pi.off .v{color:var(--mute);text-decoration:line-through}
+.pi .track{margin-top:6px}
+.padd{color:var(--acc)}
+.pi .chev{color:#c4c4c7;font-size:20px;line-height:1}
+.fl{display:block;text-align:left;font-size:13px;color:var(--mute);margin:10px 2px 4px}
+#ov .search,#ov select{width:100%;font-size:16px;min-height:42px;border:0;border-radius:8px;padding:8px 10px;color:var(--ink)}
+#ov select{background:var(--fill)}
+#ov .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .brg{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:6px 12px;align-items:center;padding:10px 16px;background:var(--card)}
 .brg input,.field input,.field select{background:var(--fill);border:0;border-radius:8px;padding:7px 10px;min-height:38px;width:100%;text-align:right;font-variant-numeric:tabular-nums}
 .brg .track{grid-column:1/-1;margin-top:0}
@@ -277,11 +292,13 @@ details li{margin:5px 0}
 
 <section class="view" id="v-budget">
   <h1>Budget</h1>
-  <div class="group"><div class="field"><label for="planInc">Geplantes Einkommen / Monat</label><input id="planInc" inputmode="decimal" placeholder="0 €"></div></div>
-  <div class="card colored" id="budSum" style="margin-top:10px"></div>
+  <div class="card hero colored" id="budSum"></div>
+  <div id="planBody"></div>
+  <h2>Sparen</h2>
+  <div class="group"><div class="field"><label for="planSave">Sparziel pro Monat</label><input id="planSave" inputmode="decimal" placeholder="0 €"></div></div>
   <h2>Monatsbudget pro Kategorie</h2>
   <div class="group colored" id="budList"></div>
-  <p class="note">Leer lassen heißt kein Budget. Der Strich im Balken zeigt, wo du heute stehen dürftest.</p>
+  <p class="note">Leer lassen heißt kein Budget. Der Strich im Balken zeigt, wo du heute stehen dürftest. Fixkosten-Kategorien zählen oben nicht mit, dafür gibt es die Fixkosten-Liste.</p>
 </section>
 
 <section class="view" id="v-cats">
@@ -311,6 +328,7 @@ details li{margin:5px 0}
     <button class="item link" id="expJson">Backup exportieren (JSON)</button>
     <button class="item link" id="expCsv">Als CSV exportieren</button>
     <button class="item link" id="imp">Backup oder CSV importieren</button>
+    <button class="item link" id="impPlan">Budgetplan einfügen</button>
   </div>
   <input type="file" id="file" accept=".json,.csv,.xlsx,.txt,application/json,text/csv" hidden>
   <p class="note" id="storeInfo"></p>
@@ -336,7 +354,7 @@ details li{margin:5px 0}
     <button class="item link" id="resetDemo">Neue Beispieldaten erzeugen</button>
     <button class="item bad" id="wipe">Alles löschen</button>
   </div>
-  <p class="note" style="text-align:center;margin-top:24px">Version 0.9.5 · Beispielversion</p>
+  <p class="note" style="text-align:center;margin-top:24px">Version 0.9.6 · Beispielversion</p>
 </section>
 </main>
 <nav id="nav">
@@ -451,7 +469,9 @@ function demoData(){
     if(ch(.01))add(d,18,'inc',I('Verkauf'),'',between(20,80),'Kleinanzeigen');
   }
   const budgets={};[['Essen & Trinken',220],['Lebensmittel',250],['Haushalt',30],['Mobilität',100],['Freizeit',120],['Shopping',100],['Gesundheit & Pflege',40],['Wohnen',800],['Abos & Verträge',100]].forEach(([n,v])=>budgets[E(n)]=v*100);
-  return{tx,cats,budgets,plan:{income:235000},demo:true};
+  const nx=(m,d)=>{const x=new Date(now.getFullYear(),now.getMonth()+m,d);return ds(x)};
+  const items=[['Gehalt',2350,'m','inc',nx(1,1)],['Miete',800,'m','p',nx(1,1)],['Strom',45,'m','p',nx(0,28)],['Haftpflicht',60,'j','p',nx(4,15)],['Handy',20,'m','p',nx(0,22)],['Musik-Streaming',11,'m','abo',nx(0,18)],['Video-Streaming',14,'m','abo',nx(1,3)],['Cloud-Speicher',30,'j','abo',nx(7,1)]].map(([n,a,iv,kind,next])=>({id:uid(),n,amt:a*100,iv,kind,next,off:false}));
+  return{tx,cats,budgets,plan:{income:235000,save:20000,items},demo:true};
 }
 
 /* ---------- ui helpers ---------- */
@@ -668,18 +688,67 @@ function drawCharts(o){lastChart=o;
 const ro=new ResizeObserver(()=>{if(cur==='stats'&&lastChart)drawCharts(lastChart)});ro.observe($('main'));
 
 /* ---------- budget ---------- */
+/* ---------- budget plan: income, fixed costs, reserves ---------- */
+const IVM={m:1,q:3,s:6,j:12},IVL={m:'Monat',q:'Quartal',s:'Semester',j:'Jahr'},KL={inc:'Einnahme',p:'Pflicht',abo:'Abo'};
+const items=()=>(S.plan.items||(S.plan.items=[]));
+const mon=x=>x.off?0:Math.round(x.amt/(IVM[x.iv]||1));
+const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return y?new Date(y,m-1,d):null};
+const today0=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+function due(x){let d=pd(x.next);if(!d)return null;const t=today0();let g=0;while(d<t&&g++<240)d=new Date(d.getFullYear(),d.getMonth()+(IVM[x.iv]||1),d.getDate());return d}
+const daysTo=d=>Math.round((d-today0())/864e5);
+const dfmt=d=>d.toLocaleDateString('de-DE',{day:'numeric',month:'short'})+(d.getFullYear()!==new Date().getFullYear()?' '+String(d.getFullYear()).slice(2):'');
+function reserve(x){const n=IVM[x.iv]||1,d=due(x);if(n===1||!d||x.off)return null;const left=Math.min(n,daysTo(d)/30.44);return Math.max(0,Math.round(x.amt*(1-left/n)))}
+function planTotals(){const it=items(),E=it.filter(x=>x.kind==='inc').reduce((s,x)=>s+mon(x),0)||S.plan.income||0;
+  const P=it.filter(x=>x.kind==='p').reduce((s,x)=>s+mon(x),0),A=it.filter(x=>x.kind==='abo').reduce((s,x)=>s+mon(x),0);
+  const V=S.cats.exp.filter(c=>!c.fixed).reduce((s,c)=>s+(S.budgets[c.id]||0),0),Z=S.plan.save||0;return{E,P,A,V,Z,R:E-P-A-V-Z}}
+function pRow(x){const d=due(x),n=IVM[x.iv]||1,sub=[n>1?`${eur(x.amt)} pro ${IVL[x.iv]}`:'',d?(x.kind==='inc'?'nächste ':'nächste Abbuchung ')+dfmt(d):''].filter(Boolean).join(' · ');
+  return`<button class="pi${x.off?' off':''}" data-pi="${esc(x.id)}"><span class="sp">${esc(x.n)}${sub?`<small>${esc(sub)}</small>`:''}</span><span class="v">${esc(eur(mon(x)))}</span><span class="chev">›</span></button>`}
 function renderBudget(){
-  const now=new Date(),k=mkey(now.getFullYear(),now.getMonth()),n=dim(now.getFullYear(),now.getMonth()),pace=now.getDate()/n;
-  $('#planInc').value=S.plan.income?(S.plan.income/100).toLocaleString('de-DE'):'';
+  const now=new Date(),k=mkey(now.getFullYear(),now.getMonth()),n=dim(now.getFullYear(),now.getMonth()),pace=now.getDate()/n,t=planTotals(),it=items();
+  $('#planSave').value=S.plan.save?(S.plan.save/100).toLocaleString('de-DE'):'';
+  const row=(l,v,c='')=>`<div class="row"><span class="sp mute">${l}</span><span${c?` style="color:${c}"`:''}>${esc(eur0(v))}</span></div>`;
+  $('#budSum').innerHTML=`<div class="small mute">${t.R>=0?'Noch nicht verplant':'Plan ist zu teuer um'}</div><div class="big"${t.R<0?' style="color:var(--cR)"':''}>${esc(eur0(Math.abs(t.R)))}</div>
+   ${row('Einnahmen',t.E)}${row('Fixkosten Pflicht',t.P)}${row('Abos',t.A)}${row('Budgets variabel',t.V)}${row('Sparen',t.Z)}`;
+  const grp=(kind,title,note)=>{const xs=it.filter(x=>x.kind===kind).sort((a,b)=>a.off-b.off||mon(b)-mon(a));const sum=xs.reduce((s,x)=>s+mon(x),0);
+    return`<h2>${title}${xs.length?' · '+esc(eur(sum)):''}</h2><div class="group">${xs.map(pRow).join('')}<button class="item padd" data-padd="${kind}">+ Hinzufügen</button></div>${note?`<p class="note">${note}</p>`:''}`};
+  const soon=it.filter(x=>x.kind!=='inc'&&!x.off&&due(x)&&daysTo(due(x))<=31).sort((a,b)=>due(a)-due(b));
+  const res=it.filter(x=>x.kind!=='inc'&&reserve(x)!==null).sort((a,b)=>due(a)-due(b)),rsum=res.reduce((s,x)=>s+reserve(x),0);
+  $('#planBody').innerHTML=
+   (soon.length?`<h2>Nächste 31 Tage · ${esc(eur(soon.reduce((s,x)=>s+x.amt,0)))}</h2><div class="group">${soon.map(x=>{const d=due(x),dd=daysTo(d);return`<button class="pi" data-pi="${esc(x.id)}"><span class="sp">${esc(x.n)}<small>${dd===0?'heute':dd===1?'morgen':'in '+dd+' Tagen'} · ${esc(dfmt(d))}</small></span><span class="v">${esc(eur(x.amt))}</span></button>`}).join('')}</div>`:'')
+   +(res.length?`<h2>Rücklagen · jetzt ${esc(eur0(rsum))}</h2><div class="group colored">${res.map(x=>{const r=reserve(x),d=due(x);return`<button class="pi" data-pi="${esc(x.id)}" style="display:block"><span style="display:flex;gap:10px"><span class="sp" style="flex:1">${esc(x.n)}<small>${esc(eur(x.amt))} am ${esc(dfmt(d))}</small></span><span class="v">${esc(eur0(r))}</span></span><div class="track"><i style="width:${Math.min(100,r/x.amt*100)}%;background:var(--cG)"></i></div></button>`}).join('')}</div><p class="note">So viel solltest du für jährliche und halbjährliche Posten heute schon beiseitegelegt haben. Jeden Monat kommt der Monatswert dazu.</p>`:'')
+   +grp('inc','Einnahmen','')+grp('p','Fixkosten Pflicht','Läuft weiter, auch wenn du sparen musst.')+grp('abo','Abos','Könntest du kündigen, wenn es eng wird.');
   const spent=sumBy(S.tx.filter(t=>t.type==='exp'&&t.ts.startsWith(k)),t=>t.cat);
-  const tot=Object.values(S.budgets).reduce((s,v)=>s+(v||0),0),sp=Object.entries(spent).reduce((s,[id,v])=>s+(S.budgets[id]?v:0),0);
-  $('#budSum').innerHTML=`<div class="row"><span class="sp">Summe Budgets</span><b>${esc(eur0(tot))}</b></div>${S.plan.income?`<div class="row small mute" style="margin-top:4px"><span class="sp">Vom geplanten Einkommen verplant</span><span>${Math.round(tot/S.plan.income*100)} %, frei ${esc(eur0(S.plan.income-tot))}</span></div>`:''}<div class="row small mute" style="margin-top:4px"><span class="sp">${MON[now.getMonth()]} bisher in Budget-Kategorien</span><span>${esc(eur0(sp))}</span></div>`;
   $('#budList').innerHTML=S.cats.exp.map(c=>{const b=S.budgets[c.id]||0,s=spent[c.id]||0,p=b?s/b:0,cls=!b?'':p>1?'var(--cR)':p>pace+.05?'var(--cO)':'var(--cG)';
-    return`<div class="brg"><label for="b-${esc(c.id)}" class="row">${badge(c,'ci sm')}${esc(c.name)}</label><input id="b-${esc(c.id)}" data-b="${esc(c.id)}" inputmode="decimal" placeholder="– €" value="${b?esc((b/100).toLocaleString('de-DE')):''}">
+    return`<div class="brg"><label for="b-${esc(c.id)}" class="row">${badge(c,'ci sm')}${esc(c.name)}${c.fixed?' <span class="mute small">&nbsp;fix</span>':''}</label><input id="b-${esc(c.id)}" data-b="${esc(c.id)}" inputmode="decimal" placeholder="– €" value="${b?esc((b/100).toLocaleString('de-DE')):''}">
     ${b?`<div class="track"><i style="width:${Math.min(100,p*100)}%;background:${cls}"></i><s style="left:${pace*100}%"></s></div><div class="info">${esc(eur(s))} von ${esc(eur0(b))} · ${p>1?`<span class="up">${esc(eur0(s-b))} drüber</span>`:`noch ${esc(eur0(b-s))}`}</div>`:(s?`<div class="info">${esc(eur(s))} diesen Monat, kein Budget</div>`:'')}</div>`}).join('');
 }
+async function editItem(x,kind){const isNew=!x;x=x||{id:uid(),n:'',amt:0,iv:'m',kind,next:'',off:false};
+  const html=`<h3>${isNew?(kind==='inc'?'Neue Einnahme':'Neuer Posten'):esc(x.n)}</h3>
+   <label class="fl" for="pN">Name</label><input id="pN" class="search" value="${esc(x.n)}" placeholder="z. B. Miete">
+   <div class="two"><div><label class="fl" for="pA">Betrag</label><input id="pA" class="search" inputmode="decimal" value="${x.amt?esc((x.amt/100).toFixed(2).replace('.',',')):''}" placeholder="0,00 €"></div>
+   <div><label class="fl" for="pI">Alle</label><select id="pI">${Object.keys(IVM).map(k=>`<option value="${k}"${x.iv===k?' selected':''}>${IVL[k]}</option>`).join('')}</select></div></div>
+   <div class="two"><div><label class="fl" for="pD">${kind==='inc'?'Nächster Eingang':'Nächste Abbuchung'}</label><input id="pD" class="search" type="date" value="${esc(x.next||'')}"></div>
+   <div><label class="fl" for="pK">Art</label><select id="pK">${(x.kind==='inc'?['inc']:['p','abo']).map(k=>`<option value="${k}"${x.kind===k?' selected':''}>${KL[k]}</option>`).join('')}</select></div></div>
+   <label class="fl" style="display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink)"><input id="pO" type="checkbox"${x.off?' checked':''} style="width:auto;transform:scale(1.3)"> Pausiert / entfällt gerade</label>`;
+  const acts=[{label:'Abbrechen'},{label:'Speichern',cls:'pri',val:b=>({n:b.querySelector('#pN').value.trim(),amt:parseAmt(b.querySelector('#pA').value)||0,iv:b.querySelector('#pI').value,next:b.querySelector('#pD').value,kind:b.querySelector('#pK').value,off:b.querySelector('#pO').checked})}];
+  if(!isNew)acts.push({label:'Löschen',cls:'bad',val:'del'});
+  const r=await dialog(html,acts);if(!r)return;
+  if(r==='del'){S.plan.items=items().filter(y=>y.id!==x.id);saveMeta();renderBudget();toast('Gelöscht');return}
+  if(!r.n){toast('Name fehlt');return}
+  Object.assign(x,r);if(isNew)items().push(x);saveMeta();renderBudget()}
+$('#planBody').onclick=e=>{const b=e.target.closest('[data-pi]');if(b){editItem(items().find(x=>x.id===b.dataset.pi));return}const a=e.target.closest('[data-padd]');if(a)editItem(null,a.dataset.padd)};
 $('#budList').onchange=e=>{const i=e.target.closest('[data-b]');if(!i)return;const v=parseAmt(i.value);if(v>0)S.budgets[i.dataset.b]=v;else delete S.budgets[i.dataset.b];saveMeta();renderBudget()};
-$('#planInc').onchange=e=>{S.plan.income=Math.max(0,parseAmt(e.target.value)||0);saveMeta();renderBudget()};
+$('#planSave').onchange=e=>{S.plan.save=Math.max(0,parseAmt(e.target.value)||0);saveMeta();renderBudget()};
+$('#impPlan').onclick=async()=>{
+  const txt=await dialog(`<h3>Budgetplan einfügen</h3><p class="mute small">Auf der Budget-Seite „In die App übernehmen“ tippen, dann hier einfügen.</p><textarea id="pT" style="font-size:16px"></textarea>`,[{label:'Abbrechen'},{label:'Übernehmen',cls:'pri',val:b=>b.querySelector('#pT').value}]);
+  if(!txt)return;let d;try{d=JSON.parse(txt.trim())}catch(e){toast('Das ist kein Budgetplan');return}
+  if(!d||d.app!=='budgetplan'||!Array.isArray(d.fix)){toast('Das ist kein Budgetplan');return}
+  const ivs=x=>IVM[x.i]?x.i:'m',ok=x=>x&&x.b!=null&&x.s!=='off'&&x.s!=='open';
+  const nw=[...(d.ein||[]).filter(ok).map(x=>({kind:'inc',x})),...d.fix.filter(ok).map(x=>({kind:x.g==='abo'?'abo':'p',x}))]
+    .map(({kind,x})=>({id:uid(),n:String(x.n||'Posten').slice(0,60),amt:Math.round(Number(x.b)*100)||0,iv:ivs(x),kind,next:/^\d{4}-\d\d-\d\d$/.test(x.d||'')?x.d:'',off:false}));
+  if(!nw.length){toast('Keine Posten gefunden');return}
+  if(items().length&&!await confirmD('Plan ersetzen?',`${nw.length} Posten übernehmen. Deine bisherigen Einnahmen und Fixkosten hier werden ersetzt.`,'Ersetzen'))return;
+  S.plan.items=nw;if(Number(d.save)>=0)S.plan.save=Math.round(Number(d.save)*100);saveMeta();show('budget');toast(nw.length+' Posten übernommen')};
 
 /* ---------- categories editor (own page) ---------- */
 let CT='exp',CD=null,CORD=false;
@@ -862,6 +931,7 @@ function boot(){$('#demoNote').hidden=!S.demo;show(cur,false)}
   if(idb){try{meta=await rq(os('kv','readonly').get('meta'));if(meta)S={...meta,tx:await rq(os('tx','readonly').getAll())}}catch(e){meta=null}}
   if(meta&&!meta.v){S.cats.exp.forEach((c,i)=>c.color=colorFor(i));S.cats.inc.forEach((c,i)=>c.color=colorFor(i+3));saveMeta()}
   if(meta&&(meta.v||0)<3){S.look='auto';saveMeta()}
+  if(meta&&S.plan&&!S.plan.items){S.plan.items=S.plan.income?[{id:uid(),n:'Einkommen',amt:S.plan.income,iv:'m',kind:'inc',next:'',off:false}]:[];saveMeta()}
   if(!meta){S=demoData();S.look='auto';await replaceAll()}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   applyLook();cur=location.hash?fromHash():(S.onlyStats?'stats':'add');if(S.onlyStats&&cur==='add')cur='stats';boot();
