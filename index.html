@@ -295,6 +295,7 @@ details li{margin:5px 0}
   <div class="group">
     <button class="item link" id="mmSync">Aus Money Manager aktualisieren</button>
     <div class="item small mute" id="mmInfo">Noch nicht importiert</div>
+    <button class="item link" id="mmBack">Zurück zu Money Manager exportieren</button>
   </div>
   <details style="border-radius:0 0 12px 12px;margin-top:-1px"><summary>So geht’s</summary><ol>
     <li>In Money Manager: <b>Einstellungen</b>, <b>Backup</b>, <b>Excel-Datei exportieren</b>.</li>
@@ -336,7 +337,7 @@ details li{margin:5px 0}
     <button class="item link" id="resetDemo">Neue Beispieldaten erzeugen</button>
     <button class="item bad" id="wipe">Alles löschen</button>
   </div>
-  <p class="note" style="text-align:center;margin-top:24px">Version 0.9.5 · Beispielversion</p>
+  <p class="note" style="text-align:center;margin-top:24px">Version 0.9.6 · Beispielversion</p>
 </section>
 </main>
 <nav id="nav">
@@ -767,6 +768,19 @@ async function offer(name,text,mime){
 }
 const stamp=()=>{const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 $('#expJson').onclick=()=>offer(`ausgaben-backup-${stamp()}.json`,JSON.stringify({app:'ausgaben',version:1,exported:new Date().toISOString(),cats:S.cats,budgets:S.budgets,plan:S.plan,mm:S.mm,tx:S.tx}),'application/json');
+/* way back: entries in the layout Money Manager's bulk import expects (import.tsv) */
+$('#mmBack').onclick=async()=>{const mmLast=S.tx.filter(t=>t.src==='mm').reduce((m,t)=>t.ts>m?t.ts:m,'');
+  const from=mmLast?ds(addD(new Date(mmLast.slice(0,10)+'T00:00'),1)):ds(new Date(new Date().getFullYear(),new Date().getMonth(),1));
+  const r=await dialog(`<h3>Zurück zu Money Manager</h3><p class="mute small">Erstellt <b>import.tsv</b> im Format, das Money Manager unter Mehr → Backup → „import.tsv“ einliest. Konto und Kategorien müssen dort genau so heißen.</p>
+    <div class="field"><label for="bkFrom">Einträge ab</label><input type="date" id="bkFrom" value="${from}"></div><div class="field"><label for="bkAcc">Konto in Money Manager</label><input id="bkAcc" value="${esc(S.mm?.acct||'Bargeld')}"></div>
+    <div class="field"><label for="bkMM">Auch aus Money Manager importierte</label><input type="checkbox" id="bkMM" style="width:auto;min-height:0;transform:scale(1.3)"></div>`,
+    [{label:'Erstellen',cls:'pri',val:b=>({from:b.querySelector('#bkFrom').value,acc:b.querySelector('#bkAcc').value.trim()||'Bargeld',mm:b.querySelector('#bkMM').checked})},{label:'Abbrechen'}]);
+  if(!r)return;const map=S.mm?.subMap||{},cl=v=>String(v??'').replace(/[\t\r\n]+/g,' ').trim();
+  const L=S.tx.filter(t=>t.ts.slice(0,10)>=r.from&&(r.mm||t.src!=='mm')).sort((a,b)=>a.ts<b.ts?-1:1);
+  if(!L.length){toast('Keine Einträge in diesem Zeitraum');return}
+  const rows=[['Date','Account','Category','Subcategory','Note','Amount','Income/Expense','Tag','Description']].concat(L.map(t=>{const[y,m,d]=t.ts.slice(0,10).split('-');
+    return[`${m}/${d}/${y}`,r.acc,catById(t.cat).name,t.sub?(map[t.cat+'|'+t.sub]||t.sub):'',t.note,(t.amt/100).toFixed(2),t.type==='inc'?'Income':'Expense','','']}));
+  offer('import.tsv',rows.map(x=>x.map(cl).join('\t')).join('\r\n')+'\r\n','text/tab-separated-values')};
 $('#expCsv').onclick=()=>offer(`ausgaben-${stamp()}.csv`,csvOut(),'text/csv');
 $('#imp').onclick=()=>$('#file').click();
 $('#mmSync').onclick=()=>$('#file').click();
@@ -809,17 +823,17 @@ async function importRows(rows,fname){
   if(rows.length<2)throw new Error('Datei ist leer');
   const H=rows[0].map(h=>norm(h)),ix=(...names)=>{for(const n of names){const i=H.indexOf(norm(n));if(i>=0)return i}return-1};
   const isMM=H.includes(norm('Einnahmen/Ausgaben'))||H.includes('zeitraum');
-  const c={d:ix('Zeitraum','Datum','Date'),cat:ix('Kategorie','Category'),sub:ix('Unterkategorie','Subcategory'),note:ix('Notiz','Note'),amt:ix('Betrag','EUR','Amount'),typ:ix('Einnahmen/Ausgaben','Typ','Income/Expense')};
+  const c={d:ix('Zeitraum','Datum','Date'),cat:ix('Kategorie','Category'),sub:ix('Unterkategorie','Subcategory'),note:ix('Notiz','Note'),amt:ix('Betrag','EUR','Amount'),typ:ix('Einnahmen/Ausgaben','Typ','Income/Expense'),acc:ix('Konten','Konto','Account')};
   if(c.d<0||c.cat<0||c.amt<0)throw new Error('Spalten Datum, Kategorie und Betrag nicht gefunden.');
   if(S.demo&&!await confirmD('Beispieldaten ersetzen?','Die Beispieldaten und Standardkategorien werden durch deine Daten ersetzt.','Importieren'))return;
   const fresh=S.demo||!S.tx.length;if(fresh){S={tx:[],cats:{exp:[],inc:[]},budgets:{},plan:{income:0},demo:false,look:S.look,onlyStats:S.onlyStats}}
-  const out=[],newCats=new Set();
+  const out=[],newCats=new Set(),accN={},subMap={};
   for(const r of rows.slice(1)){const d=toDate(r[c.d]);let amt=typeof r[c.amt]==='number'?Math.round(r[c.amt]*100):parseAmt(r[c.amt]);if(!d||!amt)continue;
     const ty=norm(r[c.typ]??''),type=/^(ein|inc|einnahme)/.test(ty)?'inc':/^(ausg|exp)/.test(ty)?'exp':(amt<0?'exp':'exp');amt=Math.abs(amt);
     const cn=String(r[c.cat]??'').trim()||'Sonstiges';let L=S.cats[type],cat=L.find(x=>norm(x.name)===norm(cn));
     if(!cat){cat={id:(type==='exp'?'e':'i')+uid(),name:cn,subs:[],color:colorFor(L.length+(fresh?0:7)),fixed:type==='exp'&&FIXED.test(cn)};L.push(cat);newCats.add(cn)}
-    let sub=String(r[c.sub]??'').trim();const pm=sub.match(/^(.+?)\s*\((.+)\)$/);if(pm&&norm(pm[1])===norm(cat.name))sub=pm[2].trim();
-    if(sub){const ex=cat.subs.find(s=>norm(s)===norm(sub));if(ex)sub=ex;else cat.subs.push(sub)}
+    let sub=String(r[c.sub]??'').trim();const pm=sub.match(/^(.+?)\s*\((.+)\)$/),orig=sub;if(pm&&norm(pm[1])===norm(cat.name))sub=pm[2].trim();if(c.acc>=0&&r[c.acc]){const a=String(r[c.acc]).trim();accN[a]=(accN[a]||0)+1}
+    if(sub){const ex=cat.subs.find(s=>norm(s)===norm(sub));if(ex)sub=ex;else cat.subs.push(sub);if(orig!==sub)subMap[cat.id+'|'+sub]=orig}
     const t={id:uid()+out.length,ts:isoLocal(d),type,cat:cat.id,sub,amt,note:String(r[c.note]??'').trim()};if(isMM)t.src='mm';out.push(t)}
   if(!out.length)throw new Error('Keine gültigen Zeilen gefunden.');
   if(!S.cats.exp.length)S.cats.exp=defaultCats().exp;if(!S.cats.inc.length)S.cats.inc=defaultCats().inc;
@@ -829,7 +843,7 @@ async function importRows(rows,fname){
     const oldK={};S.tx.filter(t=>t.src==='mm').forEach(t=>{const k=key(t);oldK[k]=(oldK[k]||0)+1});
     let added=0,removed=0;for(const k in newK)added+=Math.max(0,newK[k]-(oldK[k]||0));for(const k in oldK)removed+=Math.max(0,oldK[k]-(newK[k]||0));
     const first=!S.mm;S.tx=S.tx.filter(t=>t.src!=='mm'&&!(first&&newK[key(t)])).concat(out);
-    S.mm={at:new Date().toISOString(),n:out.length,file:fname};
+    S.mm={at:new Date().toISOString(),n:out.length,file:fname,acct:Object.entries(accN).sort((a,b)=>b[1]-a[1])[0]?.[0]||'',subMap};
     await replaceAll();boot();
     dialog(`<h3>Money Manager aktualisiert</h3><p>${out.length.toLocaleString('de-DE')} Einträge</p><p class="mute">${first?'Erster Import':`${added} neu, ${removed} entfernt oder geändert`}${newCats.size?` · ${newCats.size} neue Kategorien`:''}</p>`,[{label:'OK',cls:'pri',val:true}]);return}
   const seen=new Set(S.tx.map(t=>[t.ts,t.amt,t.cat,t.sub,t.note].join('|')));let added=0;
