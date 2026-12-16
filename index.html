@@ -388,7 +388,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const mkey=(y,m)=>`${y}-${pad(m+1)}`;
 // budgets per month: S.budgets is the base, S.bh[month] holds changes valid from that month on
 const budAt=mk=>{const k=Object.keys(S.bh||{}).filter(x=>x<=mk).sort().pop();return k?S.bh[k]:S.budgets};
-const ROLL_DEF=/urlaub|reise|freizeit|klamott|kleid|shopping|pflege|friseur|auto|kfz/i;
+const ROLL_DEF=/urlaub|reise|freizeit|klamott|kleid|shopping|pflege|friseur|geschenk|auto|kfz/i;
 const allBud=()=>[S.budgets,...Object.values(S.bh||{})];
 // rollover: what was left (or overspent) in the months since the switch was turned on carries into month mk
 function carryOf(c,mk){if(!c.roll)return 0;let[y,m]=c.roll.split('-').map(Number);m--;let sum=0;
@@ -976,8 +976,8 @@ $('#openRec').onclick=()=>show('rec');
   if(meta&&!meta.v){S.cats.exp.forEach((c,i)=>c.color=colorFor(i));S.cats.inc.forEach((c,i)=>c.color=colorFor(i+3));saveMeta()}
   if(meta&&(meta.v||0)<3){S.look='auto';saveMeta()}
   // one-time default: rollover for irregular spending (travel, leisure, clothes, care, gifts, car); can be switched per category
-  if(S.rollInit===1){S.cats.exp.forEach(c=>{if(/geschenk/i.test(c.name))delete c.roll});S.rollInit=2;saveMeta()}
-  if(!S.rollInit){const n=new Date(),k=mkey(n.getFullYear(),n.getMonth());S.cats.exp.forEach(c=>{if(!c.fixed&&c.roll===undefined&&ROLL_DEF.test(c.name))c.roll=k});S.rollInit=2;saveMeta()}
+  if(S.rollInit&&S.rollInit<3){const n=new Date(),k=mkey(n.getFullYear(),n.getMonth());S.cats.exp.forEach(c=>{if(/geschenk/i.test(c.name)&&!c.roll)c.roll=k});S.rollInit=3;saveMeta()}
+  if(!S.rollInit){const n=new Date(),k=mkey(n.getFullYear(),n.getMonth());S.cats.exp.forEach(c=>{if(!c.fixed&&c.roll===undefined&&ROLL_DEF.test(c.name))c.roll=k});S.rollInit=3;saveMeta()}
   if(!meta){S=demoData();S.look='auto';await replaceAll()}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   applyLook();cur=location.hash?fromHash():(S.onlyStats?'stats':'add');if(S.onlyStats&&cur==='add')cur='stats';boot();
