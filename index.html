@@ -362,7 +362,7 @@ details li{margin:5px 0}
     <button class="item link" id="resetDemo">Neue Beispieldaten erzeugen</button>
     <button class="item bad" id="wipe">Alles löschen</button>
   </div>
-  <p class="note" style="text-align:center;margin-top:24px">Version 0.14 · Beispielversion</p>
+  <p class="note" style="text-align:center;margin-top:24px">Version 0.15 · Beispielversion</p>
 </section>
 </main>
 <nav id="nav">
@@ -647,7 +647,7 @@ function renderStats(){
   h+=`</div><div class="kpis">
    <div class="card kpi t-g"><div class="l">Einnahmen</div><div class="v">${esc(eur0(sIn))}</div></div>
    <div class="card kpi ${sIn-sEx>=0?'t-g':'t-r'}"><div class="l">Saldo</div><div class="v ${sIn-sEx>=0?'down':'up'}">${esc(eur0(sIn-sEx))}</div><div class="d mute">${sIn?`Sparquote ${Math.round((sIn-sEx)/sIn*100)} %`:''}</div></div>
-   <div class="card kpi t-b"><div class="l">Budget pro Tag</div>${(()=>{const fix=isW?budTotal/7:(budTotal-budFix)/days,tl=cur&&todayLeft()!==null?todayLeft.day:null;return budTotal?`<div class="v">${esc(eur0(Math.round(fix)))}<span class="small mute" style="font-weight:500"> fest</span></div><div class="d mute">${tl!==null?`heute ${esc(eur0(tl))} mitlaufend`:'ohne Fixkosten'}</div>`:'<div class="v">–</div><div class="d mute">kein Budget</div>'})()}</div>
+   <div class="card kpi t-b"><div class="l">Budget pro Tag</div>${(()=>{const fix=isW?budTotal/7:(budTotal-budFix)/days,tl=cur&&todayLeft()!==null?todayLeft.day:null;return budTotal?(tl!==null?`<div class="v">${esc(eur0(tl))}<span class="small mute" style="font-weight:500"> heute</span></div><div class="d mute">fest ${esc(eur0(Math.round(fix)))} pro Tag</div>`:`<div class="v">${esc(eur0(Math.round(fix)))}</div><div class="d mute">fest, ohne Fixkosten</div>`):'<div class="v">–</div><div class="d mute">kein Budget</div>'})()}</div>
    <div class="card kpi ${delta>0?'t-o':'t-g'}"><div class="l">vs. ${prevLabel}${cur?(isM?` bis ${now.getDate()}.`:' bis heute'):''}</div><div class="v ${delta>0?'up':delta<0?'down':''}">${delta===null?'–':(delta>0?'+':'')+delta+' %'}</div><div class="d mute">${pEx?esc(eur0(pEx))+' damals':'keine Daten'}</div></div></div>`;
   // chart
   if(isM){h+=`<h2>Verlauf im Monat</h2><div class="card zc" data-zoom="cum"><button class="zbtn" data-zoom="cum" aria-label="Groß anzeigen"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><svg class="chart" id="cum" height="190"></svg><div class="legend"><span><i style="background:var(--cR)"></i>${MS[P.m]}</span><span><i style="background:var(--mute);opacity:.45"></i>${prevLabel}</span>${budTotal?'<span><i style="background:var(--cO)"></i>Budget</span>':''}</div></div>`}
