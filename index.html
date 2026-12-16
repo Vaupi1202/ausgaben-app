@@ -387,7 +387,7 @@ const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const mkey=(y,m)=>`${y}-${pad(m+1)}`;
 // budgets per month: S.budgets is the base, S.bh[month] holds changes valid from that month on
-const budAt=mk=>{const k=Object.keys(S.bh||{}).filter(x=>x<=mk).sort().pop();return k?S.bh[k]:S.budgets};
+const budAt=mk=>{if(S.budFrom&&mk<S.budFrom)return{};const k=Object.keys(S.bh||{}).filter(x=>x<=mk).sort().pop();return k?S.bh[k]:S.budgets};
 const ROLL_DEF=/urlaub|reise|freizeit|klamott|kleid|shopping|pflege|friseur|geschenk|auto|kfz/i;
 const allBud=()=>[S.budgets,...Object.values(S.bh||{})];
 // rollover: what was left (or overspent) in the months since the switch was turned on carries into month mk
@@ -422,7 +422,7 @@ const os=(n,m)=>idb.transaction(n,m).objectStore(n);
 async function dbTx(fn){if(!idb)return;await new Promise((ok,no)=>{const t=idb.transaction(['tx','kv'],'readwrite');fn(t.objectStore('tx'),t.objectStore('kv'));t.oncomplete=ok;t.onerror=()=>no(t.error)})}
 const saveTx=t=>dbTx(s=>s.put(t)).catch(err);
 const delTx=id=>dbTx(s=>s.delete(id)).catch(err);
-const metaOf=()=>({v:3,cats:S.cats,budgets:S.budgets,bh:S.bh,plan:S.plan,rec:S.rec,rollInit:S.rollInit,demo:S.demo,look:S.look,onlyStats:S.onlyStats,mm:S.mm});
+const metaOf=()=>({v:3,cats:S.cats,budgets:S.budgets,bh:S.bh,plan:S.plan,rec:S.rec,budFrom:S.budFrom,rollInit:S.rollInit,demo:S.demo,look:S.look,onlyStats:S.onlyStats,mm:S.mm});
 const saveMeta=()=>dbTx((s,k)=>k.put(metaOf(),'meta')).catch(err);
 async function replaceAll(){await dbTx((s,k)=>{s.clear();S.tx.forEach(t=>s.put(t));k.put(metaOf(),'meta')}).catch(err)}
 function err(e){console.error(e);toast('Speichern fehlgeschlagen')}
@@ -726,7 +726,7 @@ function renderBudget(){
   const today=new Date(),tk=mkey(today.getFullYear(),today.getMonth());if(!BM)BM={y:today.getFullYear(),m:today.getMonth()};
   const k=mkey(BM.y,BM.m),n=dim(BM.y,BM.m),BU=budAt(k),past=k<tk,fut=k>tk,pace=past?1:fut?0:today.getDate()/n,now=new Date(BM.y,BM.m,1);
   $('#budTitle').textContent=`${MON[BM.m]} ${BM.y}`;
-  $('#budNote').textContent=`Änderungen gelten ab ${MON[BM.m]} ${BM.y}. Frühere Monate behalten ihre damaligen Budgets. Leer lassen heißt kein Budget.`;
+  $('#budNote').textContent=S.budFrom&&k<S.budFrom?`Vor ${MON[+S.budFrom.slice(5)-1]} ${S.budFrom.slice(0,4)} gab es noch keine Budgets, darum wird dieser Monat nicht mit einem Budget verglichen.`:`Änderungen gelten ab ${MON[BM.m]} ${BM.y}. Frühere Monate behalten ihre damaligen Budgets. Leer lassen heißt kein Budget.`;
   $('#planInc').value=S.plan.income?(S.plan.income/100).toLocaleString('de-DE'):'';
   const spent=sumBy(S.tx.filter(t=>t.type==='exp'&&t.ts.startsWith(k)),t=>t.cat);
   const tot=Object.values(BU).reduce((s,v)=>s+(v||0),0),sp=Object.entries(spent).reduce((s,[id,v])=>s+(BU[id]?v:0),0);
@@ -735,7 +735,7 @@ function renderBudget(){
     return`<div class="brg"><label for="b-${esc(c.id)}" class="row">${badge(c,'ci sm')}${esc(c.name)}</label><input id="b-${esc(c.id)}" data-b="${esc(c.id)}" inputmode="decimal" placeholder="– €" value="${b?esc((b/100).toLocaleString('de-DE')):''}">
     ${b0?`<div class="track"><i style="width:${Math.min(100,p*100)}%;background:${cls}"></i><s style="left:${pace*100}%"></s></div><div class="info">${esc(eur(s))} von ${esc(eur0(b))}${co?` (${esc(eur0(b0))} ${co>0?'+':'−'} ${esc(eur0(Math.abs(co)))} Übertrag)`:''} · ${s>b?`<span class="up">${esc(eur0(s-b))} drüber</span>`:`noch ${esc(eur0(b-s))}`}</div>`:(s?`<div class="info">${esc(eur(s))} in ${MON[BM.m]}, kein Budget</div>`:'')}</div>`}).join('');
 }
-$('#budList').onchange=e=>{const i=e.target.closest('[data-b]');if(!i)return;const k=mkey(BM.y,BM.m);S.bh=S.bh||{};if(!S.bh[k])S.bh[k]={...budAt(k)};const B=S.bh[k],v=parseAmt(i.value);if(v>0)B[i.dataset.b]=v;else delete B[i.dataset.b];saveMeta();renderBudget()};
+$('#budList').onchange=e=>{const i=e.target.closest('[data-b]');if(!i)return;const k=mkey(BM.y,BM.m);if(S.budFrom&&k<S.budFrom)S.budFrom=k;S.bh=S.bh||{};if(!S.bh[k])S.bh[k]={...budAt(k)};const B=S.bh[k],v=parseAmt(i.value);if(v>0)B[i.dataset.b]=v;else delete B[i.dataset.b];saveMeta();renderBudget()};
 $('#planInc').onchange=e=>{S.plan.income=Math.max(0,parseAmt(e.target.value)||0);saveMeta();renderBudget()};
 
 /* ---------- categories editor (own page) ---------- */
@@ -824,7 +824,7 @@ async function offer(name,text,mime){
   }catch(e){if(e.name!=='AbortError')toast('Ging nicht: '+e.message)}
 }
 const stamp=()=>{const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
-$('#expJson').onclick=()=>offer(`ausgaben-backup-${stamp()}.json`,JSON.stringify({app:'ausgaben',version:1,exported:new Date().toISOString(),cats:S.cats,budgets:S.budgets,bh:S.bh,rec:S.rec,plan:S.plan,mm:S.mm,tx:S.tx}),'application/json');
+$('#expJson').onclick=()=>offer(`ausgaben-backup-${stamp()}.json`,JSON.stringify({app:'ausgaben',version:1,exported:new Date().toISOString(),cats:S.cats,budgets:S.budgets,bh:S.bh,rec:S.rec,budFrom:S.budFrom,plan:S.plan,mm:S.mm,tx:S.tx}),'application/json');
 /* way back: entries in the layout Money Manager's bulk import expects (import.tsv) */
 $('#mmBack').onclick=async()=>{const mmLast=S.tx.filter(t=>t.src==='mm').reduce((m,t)=>t.ts>m?t.ts:m,'');
   const from=mmLast?ds(addD(new Date(mmLast.slice(0,10)+'T00:00'),1)):ds(new Date(new Date().getFullYear(),new Date().getMonth(),1));
@@ -851,7 +851,7 @@ $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
     const text=await f.text();
     if(/^\s*\{/.test(text)){const d=JSON.parse(text);if(!d.tx||!d.cats)throw new Error('Kein Backup dieser App');
       if(!await confirmD('Backup wiederherstellen?',`${d.tx.length} Einträge aus dem Backup ersetzen alle aktuellen Daten.`,'Ersetzen','bad'))return;
-      S={tx:d.tx,cats:d.cats,budgets:d.budgets||{},bh:d.bh,rec:d.rec,plan:d.plan||{income:0},demo:false,mm:d.mm,look:S.look,onlyStats:S.onlyStats};await replaceAll();boot();toast('Backup geladen');return}
+      S={tx:d.tx,cats:d.cats,budgets:d.budgets||{},bh:d.bh,rec:d.rec,budFrom:d.budFrom,plan:d.plan||{income:0},demo:false,mm:d.mm,look:S.look,onlyStats:S.onlyStats};await replaceAll();boot();toast('Backup geladen');return}
     importRows(parseCsv(text),f.name)
   }catch(x){dialog(`<h3>Import fehlgeschlagen</h3><p class="mute">${esc(x.message)}</p>`,[{label:'OK'}])}};
 function parseCsv(text){text=text.replace(/^﻿/,'');const first=text.split('\n')[0],d=[';','\t',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
@@ -883,7 +883,7 @@ async function importRows(rows,fname){
   const c={d:ix('Zeitraum','Datum','Date'),cat:ix('Kategorie','Category'),sub:ix('Unterkategorie','Subcategory'),note:ix('Notiz','Note'),amt:ix('Betrag','EUR','Amount'),typ:ix('Einnahmen/Ausgaben','Typ','Income/Expense'),acc:ix('Konten','Konto','Account')};
   if(c.d<0||c.cat<0||c.amt<0)throw new Error('Spalten Datum, Kategorie und Betrag nicht gefunden.');
   if(S.demo&&!await confirmD('Beispieldaten ersetzen?','Die Beispieldaten und Standardkategorien werden durch deine Daten ersetzt.','Importieren'))return;
-  const fresh=S.demo||!S.tx.length;if(fresh){S={tx:[],cats:{exp:[],inc:[]},budgets:{},plan:{income:0},demo:false,look:S.look,onlyStats:S.onlyStats}}
+  const fresh=S.demo||!S.tx.length;if(fresh){const n=new Date();S={tx:[],cats:{exp:[],inc:[]},budgets:{},plan:{income:0},demo:false,budFrom:mkey(n.getFullYear(),n.getMonth()),look:S.look,onlyStats:S.onlyStats}}
   const out=[],newCats=new Set(),accN={},subMap={};
   for(const r of rows.slice(1)){const d=toDate(r[c.d]);let amt=typeof r[c.amt]==='number'?Math.round(r[c.amt]*100):parseAmt(r[c.amt]);if(!d||!amt)continue;
     const ty=norm(r[c.typ]??''),type=/^(ein|inc|einnahme)/.test(ty)?'inc':/^(ausg|exp)/.test(ty)?'exp':(amt<0?'exp':'exp');amt=Math.abs(amt);
