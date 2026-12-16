@@ -338,7 +338,7 @@ details li{margin:5px 0}
     <button class="item link" id="resetDemo">Neue Beispieldaten erzeugen</button>
     <button class="item bad" id="wipe">Alles löschen</button>
   </div>
-  <p class="note" style="text-align:center;margin-top:24px">Version 0.9.7 · Beispielversion</p>
+  <p class="note" style="text-align:center;margin-top:24px">Version 0.9.8 · Beispielversion</p>
 </section>
 </main>
 <nav id="nav">
@@ -369,6 +369,10 @@ const mkey=(y,m)=>`${y}-${pad(m+1)}`;
 // budgets per month: S.budgets is the base, S.bh[month] holds changes valid from that month on
 const budAt=mk=>{const k=Object.keys(S.bh||{}).filter(x=>x<=mk).sort().pop();return k?S.bh[k]:S.budgets};
 const allBud=()=>[S.budgets,...Object.values(S.bh||{})];
+// rollover: what was left (or overspent) in the months since the switch was turned on carries into month mk
+function carryOf(c,mk){if(!c.roll)return 0;let[y,m]=c.roll.split('-').map(Number);m--;let sum=0;
+  for(let k=mkey(y,m);k<mk;m++,k=mkey(y+Math.floor(m/12),m%12)){const b=budAt(k)[c.id]||0,sp=S.tx.reduce((s,t)=>s+(t.type==='exp'&&t.cat===c.id&&t.ts.startsWith(k)?t.amt:0),0);sum+=b-sp}
+  return sum}
 const dim=(y,m)=>new Date(y,m+1,0).getDate();
 const parseAmt=s=>{s=String(s??'').trim().replace(/\s|€/g,'');if(!s)return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const v=Math.round(parseFloat(s)*100);return isFinite(v)?v:null};
 const norm=s=>String(s??'').toLowerCase().replace(/[\s/\-()]+/g,'');
@@ -686,9 +690,9 @@ function renderBudget(){
   const spent=sumBy(S.tx.filter(t=>t.type==='exp'&&t.ts.startsWith(k)),t=>t.cat);
   const tot=Object.values(BU).reduce((s,v)=>s+(v||0),0),sp=Object.entries(spent).reduce((s,[id,v])=>s+(BU[id]?v:0),0);
   $('#budSum').innerHTML=`<div class="row"><span class="sp">Summe Budgets</span><b>${esc(eur0(tot))}</b></div>${S.plan.income?`<div class="row small mute" style="margin-top:4px"><span class="sp">Vom geplanten Einkommen verplant</span><span>${Math.round(tot/S.plan.income*100)} %, frei ${esc(eur0(S.plan.income-tot))}</span></div>`:''}<div class="row small mute" style="margin-top:4px"><span class="sp">${MON[now.getMonth()]} ${past||fut?'':'bisher '}in Budget-Kategorien</span><span>${esc(eur0(sp))}</span></div>`;
-  $('#budList').innerHTML=S.cats.exp.map(c=>{const b=BU[c.id]||0,s=spent[c.id]||0,p=b?s/b:0,cls=!b?'':p>1?'var(--cR)':p>pace+.05?'var(--cO)':'var(--cG)';
+  $('#budList').innerHTML=S.cats.exp.map(c=>{const b0=BU[c.id]||0,co=b0?carryOf(c,k):0,b=Math.max(0,b0+co),s=spent[c.id]||0,p=b?s/b:(s?2:0),cls=!b?'':p>1?'var(--cR)':p>pace+.05?'var(--cO)':'var(--cG)';
     return`<div class="brg"><label for="b-${esc(c.id)}" class="row">${badge(c,'ci sm')}${esc(c.name)}</label><input id="b-${esc(c.id)}" data-b="${esc(c.id)}" inputmode="decimal" placeholder="– €" value="${b?esc((b/100).toLocaleString('de-DE')):''}">
-    ${b?`<div class="track"><i style="width:${Math.min(100,p*100)}%;background:${cls}"></i><s style="left:${pace*100}%"></s></div><div class="info">${esc(eur(s))} von ${esc(eur0(b))} · ${p>1?`<span class="up">${esc(eur0(s-b))} drüber</span>`:`noch ${esc(eur0(b-s))}`}</div>`:(s?`<div class="info">${esc(eur(s))} in ${MON[BM.m]}, kein Budget</div>`:'')}</div>`}).join('');
+    ${b0?`<div class="track"><i style="width:${Math.min(100,p*100)}%;background:${cls}"></i><s style="left:${pace*100}%"></s></div><div class="info">${esc(eur(s))} von ${esc(eur0(b))}${co?` (${esc(eur0(b0))} ${co>0?'+':'−'} ${esc(eur0(Math.abs(co)))} Übertrag)`:''} · ${s>b?`<span class="up">${esc(eur0(s-b))} drüber</span>`:`noch ${esc(eur0(b-s))}`}</div>`:(s?`<div class="info">${esc(eur(s))} in ${MON[BM.m]}, kein Budget</div>`:'')}</div>`}).join('');
 }
 $('#budList').onchange=e=>{const i=e.target.closest('[data-b]');if(!i)return;const k=mkey(BM.y,BM.m);S.bh=S.bh||{};if(!S.bh[k])S.bh[k]={...budAt(k)};const B=S.bh[k],v=parseAmt(i.value);if(v>0)B[i.dataset.b]=v;else delete B[i.dataset.b];saveMeta();renderBudget()};
 $('#planInc').onchange=e=>{S.plan.income=Math.max(0,parseAmt(e.target.value)||0);saveMeta();renderBudget()};
@@ -707,7 +711,7 @@ function renderCats(){const B=$('#catBody');
     <p class="note">Tippe eine Kategorie an, um sie umzubenennen, Farbe und Symbol zu ändern, Unterkategorien zu verwalten oder sie mit einer anderen zusammenzuführen.</p>`;return}
   $('#catBack').textContent='‹ Kategorien';$('#catTitle').textContent='';const subs=subsOf(c),isE=S.cats.exp.includes(c),n=txCount(c.id);
   B.innerHTML=`<div class="chero"><button id="cdLook" aria-label="Farbe und Symbol">${badge(c,'ci')}</button><input id="cdName" value="${esc(c.name)}" aria-label="Name"></div>
-  ${isE?`<div class="group"><label class="item"><span class="sp">Fixe Kosten</span><input type="checkbox" class="iosw" id="cdFix"${c.fixed?' checked':''}></label></div><p class="note">Fixe Kosten zählen in der Monatsprognose nur einmal und fehlen in Wochenansicht und Tagesrest.</p>`:''}
+  ${isE?`<div class="group"><label class="item"><span class="sp">Fixe Kosten</span><input type="checkbox" class="iosw" id="cdFix"${c.fixed?' checked':''}></label><label class="item"><span class="sp">Übertrag in den nächsten Monat</span><input type="checkbox" class="iosw" id="cdRoll"${c.roll?' checked':''}></label></div><p class="note">Übertrag: Was vom Budget übrig bleibt (oder was du drüber warst), kommt zum nächsten Monat dazu. Gut für Unregelmäßiges wie Friseur oder Urlaub. Fixe Kosten zählen in der Monatsprognose nur einmal und fehlen in Wochenansicht und Tagesrest.</p>`:''}
   <h2>Unterkategorien</h2><div class="group">${subs.map(x=>{const k=txCount(c.id,x);return`<button class="kr" data-sub="${esc(x)}"><span class="kt"><b>${esc(x)}</b><span>${k.toLocaleString('de-DE')} ${k===1?'Eintrag':'Einträge'}</span></span><span class="chev">›</span></button>`}).join('')}<button class="item link" id="cdAddSub">Unterkategorie hinzufügen</button></div>
   <h2>Aufräumen</h2><div class="group"><button class="item link" id="cdMerge">Mit anderer Kategorie zusammenführen…</button><button class="item bad" id="cdDel">Kategorie löschen</button></div>
   <p class="note">${n.toLocaleString('de-DE')} ${n===1?'Eintrag gehört':'Einträge gehören'} zu dieser Kategorie. Beim Zusammenführen wandern sie samt Budget in die Zielkategorie.</p>`}
@@ -750,7 +754,8 @@ $('#v-cats').onclick=async e=>{const b=e.target.closest('button,[data-mv]');if(!
 };
 $('#v-cats').onchange=e=>{const c=CD&&catById(CD);if(!c)return;
   if(e.target.id==='cdName'){const v=e.target.value.trim();if(v){c.name=v;saveMeta()}else e.target.value=c.name}
-  if(e.target.id==='cdFix'){c.fixed=e.target.checked;saveMeta()}};
+  if(e.target.id==='cdFix'){c.fixed=e.target.checked;saveMeta()}
+  if(e.target.id==='cdRoll'){const n=new Date();c.roll=e.target.checked?mkey(n.getFullYear(),n.getMonth()):undefined;saveMeta()}};
 $('#openCats').onclick=()=>{CD=null;CORD=false;show('cats')};
 function pickLook(c){let col=c.color,ic=iconOf(c);
   const sw=[...IOS.slice(0,12),'#8e8e93','#3a3a3c'];
