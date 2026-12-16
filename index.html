@@ -299,6 +299,10 @@ details li{margin:5px 0}
 </section>
 
 <div id="zoom" role="dialog" aria-modal="true"><div class="zhead"><b id="zTitle"></b><button id="zClose" aria-label="Schließen">Fertig</button></div><div id="zInfo"></div><svg class="chart" id="zSvg"></svg><p class="note">Mit dem Finger über das Diagramm fahren.</p></div>
+<section class="view" id="v-rec">
+  <div class="shead"><button id="recBack">‹ Mehr</button><b></b><span></span></div>
+  <div id="recBody"></div>
+</section>
 <section class="view" id="v-cats">
   <div class="shead"><button id="catBack">‹ Mehr</button><b id="catTitle"></b><span></span></div>
   <div id="catBody"></div>
@@ -322,6 +326,8 @@ details li{margin:5px 0}
     <div class="field"><label for="look">Erscheinungsbild</label><select id="look"><option value="auto">Wie iPhone</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
     <div class="field"><label for="onlyStats">Nur Analyse (Eintragen ausblenden)</label><input type="checkbox" id="onlyStats" style="width:auto;min-height:0;transform:scale(1.4)"></div>
   </div>
+  <h2>Wiederkehrend</h2>
+  <div class="group"><button class="item" id="openRec"><span class="sp">Wiederkehrende Buchungen</span><span class="mute" id="recCount"></span><span class="chev">›</span></button></div>
   <h2>Daten</h2>
   <div class="group">
     <button class="item link" id="expJson">Backup exportieren (JSON)</button>
@@ -352,7 +358,7 @@ details li{margin:5px 0}
     <button class="item link" id="resetDemo">Neue Beispieldaten erzeugen</button>
     <button class="item bad" id="wipe">Alles löschen</button>
   </div>
-  <p class="note" style="text-align:center;margin-top:24px">Version 0.10 · Beispielversion</p>
+  <p class="note" style="text-align:center;margin-top:24px">Version 0.11 · Beispielversion</p>
 </section>
 </main>
 <nav id="nav">
@@ -416,7 +422,7 @@ const os=(n,m)=>idb.transaction(n,m).objectStore(n);
 async function dbTx(fn){if(!idb)return;await new Promise((ok,no)=>{const t=idb.transaction(['tx','kv'],'readwrite');fn(t.objectStore('tx'),t.objectStore('kv'));t.oncomplete=ok;t.onerror=()=>no(t.error)})}
 const saveTx=t=>dbTx(s=>s.put(t)).catch(err);
 const delTx=id=>dbTx(s=>s.delete(id)).catch(err);
-const metaOf=()=>({v:3,cats:S.cats,budgets:S.budgets,bh:S.bh,plan:S.plan,rollInit:S.rollInit,demo:S.demo,look:S.look,onlyStats:S.onlyStats,mm:S.mm});
+const metaOf=()=>({v:3,cats:S.cats,budgets:S.budgets,bh:S.bh,plan:S.plan,rec:S.rec,rollInit:S.rollInit,demo:S.demo,look:S.look,onlyStats:S.onlyStats,mm:S.mm});
 const saveMeta=()=>dbTx((s,k)=>k.put(metaOf(),'meta')).catch(err);
 async function replaceAll(){await dbTx((s,k)=>{s.clear();S.tx.forEach(t=>s.put(t));k.put(metaOf(),'meta')}).catch(err)}
 function err(e){console.error(e);toast('Speichern fehlgeschlagen')}
@@ -491,10 +497,10 @@ const ask=(title,val='',ph='')=>dialog(`<h3>${esc(title)}</h3><input id="dlgIn" 
 const confirmD=(title,text,ok='OK',cls='pri')=>dialog(`<h3>${esc(title)}</h3><p class="mute">${esc(text)}</p>`,[{label:'Abbrechen'},{label:ok,cls,val:true}]);
 
 /* ---------- navigation ---------- */
-const VIEWS={add:'eintragen',list:'verlauf',stats:'statistik',budget:'budget',more:'mehr',cats:'kategorien'};
-function show(v,push=true){if(!VIEWS[v])v='add';$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='cats'?'more':v)));cur=v;$('main').classList.toggle('fix',v==='add');
+const VIEWS={add:'eintragen',list:'verlauf',stats:'statistik',budget:'budget',more:'mehr',cats:'kategorien',rec:'wiederkehrend'};
+function show(v,push=true){if(!VIEWS[v])v='add';$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(v==='cats'||v==='rec'?'more':v)));cur=v;$('main').classList.toggle('fix',v==='add');
   if(push)try{history.replaceState(null,'','#'+VIEWS[v])}catch(e){}
-  ({add:renderAdd,list:renderList,stats:renderStats,budget:renderBudget,more:renderMore,cats:renderCats})[v]();$('main').scrollTop=0}
+  ({add:renderAdd,list:renderList,stats:renderStats,budget:renderBudget,more:renderMore,cats:renderCats,rec:renderRec})[v]();$('main').scrollTop=0}
 let cur='add';
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
 const fromHash=()=>{const h=location.hash.slice(1);return Object.keys(VIEWS).find(k=>VIEWS[k]===h)||'add'};
@@ -803,7 +809,7 @@ function pickLook(c){let col=c.color,ic=iconOf(c);
   upd();return p}
 
 /* ---------- export / import ---------- */
-function renderMore(){$('#catCount').textContent=S.cats.exp.length+S.cats.inc.length;$('#look').value=S.look||'auto';$('#onlyStats').checked=!!S.onlyStats;
+function renderMore(){$('#recCount').textContent=(S.rec||[]).filter(r=>!r.off).length||'';$('#catCount').textContent=S.cats.exp.length+S.cats.inc.length;$('#look').value=S.look||'auto';$('#onlyStats').checked=!!S.onlyStats;
   $('#mmInfo').textContent=S.mm?`Zuletzt ${new Date(S.mm.at).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})} · ${S.mm.n.toLocaleString('de-DE')} Einträge`:'Noch nicht importiert';
   $('#storeInfo').textContent=idb?`${S.tx.length} Einträge gespeichert auf diesem Gerät.`:'Achtung: Dieser Browser erlaubt hier keinen Speicher. Einträge gehen beim Schließen verloren.'}
 function csvOut(){const q=v=>/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
@@ -818,7 +824,7 @@ async function offer(name,text,mime){
   }catch(e){if(e.name!=='AbortError')toast('Ging nicht: '+e.message)}
 }
 const stamp=()=>{const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
-$('#expJson').onclick=()=>offer(`ausgaben-backup-${stamp()}.json`,JSON.stringify({app:'ausgaben',version:1,exported:new Date().toISOString(),cats:S.cats,budgets:S.budgets,bh:S.bh,plan:S.plan,mm:S.mm,tx:S.tx}),'application/json');
+$('#expJson').onclick=()=>offer(`ausgaben-backup-${stamp()}.json`,JSON.stringify({app:'ausgaben',version:1,exported:new Date().toISOString(),cats:S.cats,budgets:S.budgets,bh:S.bh,rec:S.rec,plan:S.plan,mm:S.mm,tx:S.tx}),'application/json');
 /* way back: entries in the layout Money Manager's bulk import expects (import.tsv) */
 $('#mmBack').onclick=async()=>{const mmLast=S.tx.filter(t=>t.src==='mm').reduce((m,t)=>t.ts>m?t.ts:m,'');
   const from=mmLast?ds(addD(new Date(mmLast.slice(0,10)+'T00:00'),1)):ds(new Date(new Date().getFullYear(),new Date().getMonth(),1));
@@ -845,7 +851,7 @@ $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
     const text=await f.text();
     if(/^\s*\{/.test(text)){const d=JSON.parse(text);if(!d.tx||!d.cats)throw new Error('Kein Backup dieser App');
       if(!await confirmD('Backup wiederherstellen?',`${d.tx.length} Einträge aus dem Backup ersetzen alle aktuellen Daten.`,'Ersetzen','bad'))return;
-      S={tx:d.tx,cats:d.cats,budgets:d.budgets||{},bh:d.bh,plan:d.plan||{income:0},demo:false,mm:d.mm,look:S.look,onlyStats:S.onlyStats};await replaceAll();boot();toast('Backup geladen');return}
+      S={tx:d.tx,cats:d.cats,budgets:d.budgets||{},bh:d.bh,rec:d.rec,plan:d.plan||{income:0},demo:false,mm:d.mm,look:S.look,onlyStats:S.onlyStats};await replaceAll();boot();toast('Backup geladen');return}
     importRows(parseCsv(text),f.name)
   }catch(x){dialog(`<h3>Import fehlgeschlagen</h3><p class="mute">${esc(x.message)}</p>`,[{label:'OK'}])}};
 function parseCsv(text){text=text.replace(/^﻿/,'');const first=text.split('\n')[0],d=[';','\t',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
@@ -920,7 +926,49 @@ new MutationObserver(ms=>{if(ms.some(m=>m.target.tagName==='BUTTON'||m.target.cl
 addEventListener('resize',()=>{document.querySelectorAll('.thumb').forEach(t=>t._shown=false);queueThumbs()});
 
 /* ---------- start ---------- */
-function boot(){$('#demoNote').hidden=!S.demo;show(cur,false)}
+function boot(){$('#demoNote').hidden=!S.demo;runRec();show(cur,false)}
+/* ---------- recurring bookings: booked automatically on their day (also missed ones when the app was closed) ---------- */
+const EVERY={1:'Monatlich',3:'Vierteljährlich',6:'Halbjährlich',12:'Jährlich'};
+function recDates(r,upto){const out=[],[y,m,d]=r.start.split('-').map(Number);for(let i=0;i<600;i++){const mm=m-1+i*(r.every||1),dd=Math.min(d,dim(y+Math.floor(mm/12),mm%12));const x=`${y+Math.floor(mm/12)}-${pad(mm%12+1)}-${pad(dd)}`;if(x>upto||(r.end&&x>r.end))break;out.push(x)}return out}
+function runRec(){if(!S.rec||!S.rec.length||S.demo)return 0;const td=ds(new Date());let n=0;
+  for(const r of S.rec){if(r.off)continue;const c=S.cats[r.type].find(x=>x.id===r.cat);if(!c)continue;
+    for(const x of recDates(r,td)){if(r.last&&x<=r.last)continue;const t={id:uid()+n,ts:x+'T08:00',type:r.type,cat:r.cat,sub:r.sub||'',amt:r.amt,note:r.name,src:'rec',rid:r.id};S.tx.push(t);saveTx(t);r.last=x;n++}}
+  if(n){saveMeta();setTimeout(()=>toast(n===1?'1 wiederkehrende Buchung eingetragen':n+' wiederkehrende Buchungen eingetragen'),600)}return n}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&runRec()&&cur!=='add')show(cur,false)});
+function renderRec(){const L=S.rec||[],B=$('#recBody'),mo=r=>r.every===1?r.amt:r.amt/(r.every||1);
+  const sum=t=>L.filter(r=>!r.off&&r.type===t).reduce((s,r)=>s+mo(r),0);
+  B.innerHTML=`<h1>Wiederkehrend</h1>${L.length?`<div class="card" style="margin-bottom:12px"><div class="row"><span class="sp">Ausgaben pro Monat</span><b>${esc(eur(sum('exp')))}</b></div><div class="row small mute" style="margin-top:4px"><span class="sp">Einnahmen pro Monat</span><span>${esc(eur(sum('inc')))}</span></div></div>`:''}
+  ${['exp','inc'].map(t=>{const l=L.filter(r=>r.type===t);return l.length?`<h2>${t==='exp'?'Ausgaben':'Einnahmen'}</h2><div class="group">${l.map(r=>{const c=catById(r.cat);return`<button class="kr" data-rid="${esc(r.id)}">${badge(c,'ci sm')}<span class="kt"><b>${esc(r.name)}</b><span>${EVERY[r.every||1]} am ${+r.start.slice(8)}. · ${esc(c.name)}${r.sub?' › '+esc(r.sub):''}${r.off?' · pausiert':''}</span></span><span class="${t==='inc'?'down':''}" style="font-variant-numeric:tabular-nums">${esc(eur(r.amt))}</span></button>`}).join('')}</div>`:''}).join('')}
+  <div class="group" style="margin-top:12px"><button class="item link" id="recAdd">Neue wiederkehrende Buchung</button><button class="item link" id="recPaste">Liste einfügen</button></div>
+  <p class="note">Wird am Stichtag automatisch als Eintrag gebucht, auch wenn die App an dem Tag nicht offen war. Ältere Monate werden nicht nachgebucht, nur ab dem Startdatum.</p>`}
+async function editRec(r){const isNew=!r;r=r||{id:'r'+uid(),type:'exp',cat:S.cats.exp[0]?.id,sub:'',amt:0,name:'',every:1,start:ds(new Date())};
+  const opt=t=>S.cats[t].map(c=>`<option value="${t}|${esc(c.id)}" ${r.type===t&&r.cat===c.id?'selected':''}>${t==='inc'?'Einnahme: ':''}${esc(c.name)}</option>`).join('');
+  const v=await dialog(`<h3>${isNew?'Neue wiederkehrende Buchung':esc(r.name)}</h3>
+   <div class="field"><label>Name</label><input id="rN" value="${esc(r.name)}" style="text-align:right"></div>
+   <div class="field"><label>Betrag</label><input id="rA" inputmode="decimal" value="${r.amt?esc((r.amt/100).toLocaleString('de-DE',{minimumFractionDigits:2})):''}" placeholder="0,00 €"></div>
+   <div class="field"><label>Kategorie</label><select id="rC">${opt('exp')}${opt('inc')}</select></div>
+   <div class="field"><label>Unterkategorie</label><input id="rS" value="${esc(r.sub||'')}" placeholder="optional" style="text-align:right"></div>
+   <div class="field"><label>Wie oft</label><select id="rE">${Object.entries(EVERY).map(([k,l])=>`<option value="${k}" ${+k===(r.every||1)?'selected':''}>${l}</option>`).join('')}</select></div>
+   <div class="field"><label>Erstes Mal am</label><input type="date" id="rD" value="${r.start}"></div>
+   ${isNew?'':`<div class="field"><label>Pausiert</label><input type="checkbox" id="rO" ${r.off?'checked':''} style="width:auto;min-height:0;transform:scale(1.3)"></div>`}`,
+   [{label:'Sichern',cls:'pri',val:b=>({n:b.querySelector('#rN').value.trim(),a:parseAmt(b.querySelector('#rA').value),c:b.querySelector('#rC').value,s:b.querySelector('#rS').value.trim(),e:+b.querySelector('#rE').value,d:b.querySelector('#rD').value,o:b.querySelector('#rO')?.checked})},...(isNew?[]:[{label:'Löschen',cls:'bad',val:'del'}]),{label:'Abbrechen'}]);
+  if(!v)return;S.rec=S.rec||[];
+  if(v==='del'){if(!await confirmD(r.name+' löschen?','Schon gebuchte Einträge bleiben im Verlauf.','Löschen','bad'))return;S.rec=S.rec.filter(x=>x.id!==r.id);saveMeta();renderRec();return}
+  if(!v.n||!v.a||!v.d){toast('Name, Betrag und Datum fehlen');return}
+  const[t,cid]=[v.c.slice(0,3),v.c.slice(4)];const ch=r.start!==v.d;Object.assign(r,{name:v.n,amt:v.a,type:t,cat:cid,sub:v.s,every:v.e,start:v.d,off:!!v.o});if(ch)delete r.last;
+  if(r.sub){const c=catById(cid);if(c.subs&&!c.subs.includes(r.sub))c.subs.push(r.sub)}
+  if(isNew)S.rec.push(r);saveMeta();runRec();renderRec()}
+async function pasteRec(){const v=await dialog(`<h3>Liste einfügen</h3><p class="mute small">Füge die Liste ein, die du von Claude bekommen hast. Kategorien, die es noch nicht gibt, werden angelegt.</p><textarea id="rT" style="width:100%;min-height:120px"></textarea>`,[{label:'Übernehmen',cls:'pri',val:b=>b.querySelector('#rT').value},{label:'Abbrechen'}]);
+  if(!v)return;let L;try{L=JSON.parse(v.trim());if(!Array.isArray(L))throw 0}catch(e){toast('Das sieht nicht nach einer gültigen Liste aus');return}
+  S.rec=S.rec||[];let n=0;
+  for(const x of L){const t=x.typ==='ein'||x.type==='inc'?'inc':'exp',cn=String(x.kategorie||x.cat||'Sonstiges');let c=S.cats[t].find(k=>norm(k.name)===norm(cn));
+    if(!c){c={id:(t==='exp'?'e':'i')+uid(),name:cn,subs:[],color:colorFor(S.cats[t].length),fixed:t==='exp'&&FIXED.test(cn)};S.cats[t].push(c)}
+    const sub=String(x.unterkategorie||x.sub||'');if(sub&&!c.subs.includes(sub))c.subs.push(sub);const amt=Math.round(Number(x.betrag)*100);if(!amt||!x.name||!/^\d{4}-\d\d-\d\d$/.test(x.start||''))continue;
+    if(S.rec.some(r=>norm(r.name)===norm(x.name)))continue;S.rec.push({id:'r'+uid()+n,type:t,cat:c.id,sub,amt,name:String(x.name),every:[1,3,6,12].includes(+x.alle)?+x.alle:1,start:x.start});n++}
+  saveMeta();toast(n+' übernommen');runRec();renderRec()}
+$('#v-rec').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='recBack'){show('more');return}if(b.id==='recAdd'){editRec();return}if(b.id==='recPaste'){pasteRec();return}
+  if(b.dataset.rid)editRec((S.rec||[]).find(r=>r.id===b.dataset.rid))};
+$('#openRec').onclick=()=>show('rec');
 (async()=>{
   idb=await openDB();
   let meta=null;
