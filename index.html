@@ -126,7 +126,8 @@ nav .thumb{top:5px;bottom:5px;background:var(--fill);box-shadow:none}
 .tx .t b{display:block;font-size:16px;font-weight:500}
 .tx .a{font-size:17px;font-weight:600;letter-spacing:-.01em}
 .tx .a.inc{color:var(--cG)}
-.lsum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px}
+.lsum{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:6px 0 4px}
+.lsum .card{padding:12px}.lsum .card .v{font-size:21px!important}.kpi.t-n{background:var(--fill)}
 .lsum .card .l{font-size:12px;font-weight:500;color:var(--mute)}
 .lsum .card .v{font-size:25px;font-weight:700;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
 .lsum .card .d{font-size:12px;color:var(--mute)}
@@ -187,7 +188,9 @@ nav .thumb{top:5px;bottom:5px;background:var(--fill);box-shadow:none}
 .subs .top{font-size:15px;color:var(--mute)}
 .subs .tx{padding-left:0}
 .chart{width:100%;display:block;overflow:visible}
-.zc{position:relative}.hero[data-zoom]{cursor:pointer}
+.zc{position:relative}
+.donut{display:flex;align-items:center;gap:16px}.donut svg{flex:none}.donut .dl{fill:var(--mute);font-size:10px}.donut .dv{fill:var(--ink);font-size:15px;font-weight:700}
+.dleg{flex:1;min-width:0;font-size:14px}.dleg div{display:flex;align-items:center;gap:8px;padding:3px 0}.dleg i{width:10px;height:10px;border-radius:50%;flex:none}.dleg span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dleg b{font-weight:600;font-variant-numeric:tabular-nums}.hero[data-zoom]{cursor:pointer}
 .zbtn{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:var(--fill);display:grid;place-items:center;z-index:1}
 .zbtn svg{width:14px;height:14px;fill:none;stroke:var(--mute);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .zc svg.chart{cursor:zoom-in}
@@ -358,7 +361,7 @@ details li{margin:5px 0}
     <button class="item link" id="resetDemo">Neue Beispieldaten erzeugen</button>
     <button class="item bad" id="wipe">Alles löschen</button>
   </div>
-  <p class="note" style="text-align:center;margin-top:24px">Version 0.12 · Beispielversion</p>
+  <p class="note" style="text-align:center;margin-top:24px">Version 0.13 · Beispielversion</p>
 </section>
 </main>
 <nav id="nav">
@@ -596,7 +599,7 @@ function renderList(){
   $('#listMonth').textContent=q?'Suche in allen Monaten':`${MON[LM.m]} ${LM.y}`;
   let rows=S.tx.filter(t=>q?norm(t.note+catById(t.cat).name+t.sub).includes(q):t.ts.startsWith(k)).sort((a,b)=>b.ts.localeCompare(a.ts));
   const ex=rows.filter(t=>t.type==='exp').reduce((s,t)=>s+t.amt,0),inc=rows.filter(t=>t.type==='inc').reduce((s,t)=>s+t.amt,0);
-  $('#listSum').innerHTML=`<div class="card kpi t-b"><div class="l">Ausgaben</div><div class="v">${esc(eur0(ex))}</div><div class="d">${bu(rows.filter(t=>t.type==='exp').length)}</div></div><div class="card kpi t-g"><div class="l">Einnahmen</div><div class="v">${esc(eur0(inc))}</div><div class="d">${bu(rows.filter(t=>t.type==='inc').length)}</div></div>`;
+  $('#listSum').innerHTML=`<div class="card kpi t-r"><div class="l">Ausgaben</div><div class="v">${esc(eur0(ex))}</div><div class="d">${bu(rows.filter(t=>t.type==='exp').length)}</div></div><div class="card kpi t-n"><div class="l">Saldo</div><div class="v" style="color:${inc-ex>=0?'var(--cG)':'var(--cR)'}">${esc(eur0(inc-ex))}</div><div class="d">${inc?Math.round((inc-ex)/inc*100)+' % übrig':'offen'}</div></div><div class="card kpi t-g"><div class="l">Einnahmen</div><div class="v">${esc(eur0(inc))}</div><div class="d">${bu(rows.filter(t=>t.type==='inc').length)}</div></div>`;
   if(rows.length>600)rows=rows.slice(0,600);
   let html='',day='';
   const daySum={};rows.forEach(t=>{const d=t.ts.slice(0,10);daySum[d]=(daySum[d]||0)+(t.type==='exp'?t.amt:0)});
@@ -646,11 +649,15 @@ function renderStats(){
    <div class="card kpi t-b"><div class="l">Pro Tag</div><div class="v">${esc(eur(elapsed?Math.round(sEx/elapsed):0))}</div><div class="d mute">über ${elapsed} ${elapsed===1?'Tag':'Tage'}</div></div>
    <div class="card kpi ${delta>0?'t-o':'t-g'}"><div class="l">vs. ${prevLabel}${cur?(isM?` bis ${now.getDate()}.`:' bis heute'):''}</div><div class="v ${delta>0?'up':delta<0?'down':''}">${delta===null?'–':(delta>0?'+':'')+delta+' %'}</div><div class="d mute">${pEx?esc(eur0(pEx))+' damals':'keine Daten'}</div></div></div>`;
   // chart
-  if(isM){h+=`<h2>Verlauf im Monat</h2><div class="card zc" data-zoom="cum"><button class="zbtn" data-zoom="cum" aria-label="Groß anzeigen"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><svg class="chart" id="cum" height="190"></svg><div class="legend"><span><i style="background:var(--cB)"></i>${MS[P.m]}</span><span><i style="background:var(--mute);opacity:.45"></i>${prevLabel}</span>${budTotal?'<span><i style="background:var(--cO)"></i>Budget</span>':''}</div></div>`}
-  if(isW)h+=`<h2>Tage</h2><div class="card zc" data-zoom="wdays"><button class="zbtn" data-zoom="wdays" aria-label="Groß anzeigen"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><svg class="chart" id="wdays" height="170"></svg><div class="legend"><span><i style="background:var(--cB)"></i>Diese Woche</span><span><i style="background:var(--mute);opacity:.45"></i>Vorwoche</span>${budTotal?'<span><i style="background:var(--cO)"></i>Budget pro Tag</span>':''}</div></div>`;
-  else h+=`<h2>${isM?'Letzte 12 Monate':'Monate '+P.y}</h2><div class="card zc"><button class="zbtn" data-zoom="bars" aria-label="Groß anzeigen"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><svg class="chart" id="bars" height="170"></svg><div class="legend"><span><i style="background:var(--cB)"></i>Ausgaben</span><span><i style="background:var(--cG)"></i>Einnahmen</span><span>Tippen öffnet den Monat</span></div></div>`;
+  if(isM){h+=`<h2>Verlauf im Monat</h2><div class="card zc" data-zoom="cum"><button class="zbtn" data-zoom="cum" aria-label="Groß anzeigen"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><svg class="chart" id="cum" height="190"></svg><div class="legend"><span><i style="background:var(--cR)"></i>${MS[P.m]}</span><span><i style="background:var(--mute);opacity:.45"></i>${prevLabel}</span>${budTotal?'<span><i style="background:var(--cO)"></i>Budget</span>':''}</div></div>`}
+  if(isW)h+=`<h2>Tage</h2><div class="card zc" data-zoom="wdays"><button class="zbtn" data-zoom="wdays" aria-label="Groß anzeigen"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><svg class="chart" id="wdays" height="170"></svg><div class="legend"><span><i style="background:var(--cR)"></i>Diese Woche</span><span><i style="background:var(--mute);opacity:.45"></i>Vorwoche</span>${budTotal?'<span><i style="background:var(--cO)"></i>Budget pro Tag</span>':''}</div></div>`;
+  else h+=`<h2>${isM?'Letzte 12 Monate':'Monate '+P.y}</h2><div class="card zc"><button class="zbtn" data-zoom="bars" aria-label="Groß anzeigen"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><svg class="chart" id="bars" height="170"></svg><div class="legend"><span><i style="background:var(--cR)"></i>Ausgaben</span><span><i style="background:var(--cG)"></i>Einnahmen</span><span>Tippen öffnet den Monat</span></div></div>`;
   // categories
   const byCat=sumBy(ex,t=>t.cat),cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]),max=cats[0]?.[1]||1;
+  if(cats.length){const tot=sEx||1,R0=54,R1=34,cx=70,cy=70;let a0=-Math.PI/2,arcs='';const top=cats.slice(0,7),rest=cats.slice(7).reduce((s,[,v])=>s+v,0),parts=[...top.map(([id,v])=>[catById(id).name,v,catById(id).color]),...(rest?[['Weitere',rest,'var(--mute)']]:[])];
+    for(const[n,v,c]of parts){const a1=a0+v/tot*Math.PI*2-.0001,lg=a1-a0>Math.PI?1:0,p=(r,a)=>`${(cx+r*Math.cos(a)).toFixed(2)} ${(cy+r*Math.sin(a)).toFixed(2)}`;
+      arcs+=parts.length===1?`<circle cx="${cx}" cy="${cy}" r="${(R0+R1)/2}" fill="none" stroke="${c}" stroke-width="${R0-R1}"/>`:`<path d="M${p(R0,a0)}A${R0} ${R0} 0 ${lg} 1 ${p(R0,a1)}L${p(R1,a1)}A${R1} ${R1} 0 ${lg} 0 ${p(R1,a0)}Z" fill="${c}" stroke="var(--card)" stroke-width="1.5"/>`;a0=a1}
+    h+=`<h2>Aufteilung</h2><div class="card donut"><svg viewBox="0 0 140 140" width="140" height="140">${arcs}<text x="70" y="66" text-anchor="middle" class="dl">Ausgaben</text><text x="70" y="84" text-anchor="middle" class="dv">${esc(eur0(sEx))}</text></svg><div class="dleg">${parts.map(([n,v,c])=>`<div><i style="background:${c}"></i><span class="sp">${esc(n)}</span><b>${Math.round(v/tot*100)} %</b></div>`).join('')}</div></div>`}
   h+=`<h2>Kategorien</h2><div class="group">`;
   h+=cats.map(([id,v])=>{const c=catById(id),b=PB[id]||0,over=b&&v>b,w=Math.max(v,b||0);
     const base=Math.max(max,...cats.map(([i])=>PB[i]||0));
@@ -668,7 +675,7 @@ function renderStats(){
 let lastChart=null;
 // each chart draws into a given svg at a given height and returns scrub points [{x,label,rows:[[color,text,value]]}]
 const CH={
- cum(svg,o,H){const W=svg.clientWidth||320,L=44,B=22,T=8,Rr=6,n=dim(P.y,P.m),acc='var(--cB)';
+ cum(svg,o,H){const W=svg.clientWidth||320,L=44,B=22,T=8,Rr=6,n=dim(P.y,P.m),acc='var(--cR)';
   const daily=(p,len)=>{const a=new Array(len).fill(0);S.tx.forEach(t=>{if(t.type==='exp'&&t.ts.startsWith(p))a[+t.ts.slice(8,10)-1]+=t.amt});let s=0;return a.map(v=>s+=v)};
   let pp={...P};shiftM(pp,-1);const a=daily(o.pre,n).slice(0,o.elapsed),b=daily(o.ppre,dim(pp.y,pp.m));
   const bud=i=>o.budFix+(o.budTotal-o.budFix)*(i+1)/n;
@@ -682,7 +689,7 @@ const CH={
   if(a.length)g+=`<circle cx="${x(a.length-1)}" cy="${y(a[a.length-1])}" r="4" fill="${acc}"/>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
   return[...Array(n)].map((_,i)=>({x:x(i),label:`${i+1}. ${MON[P.m]}`,rows:[...(o.budTotal&&a[i]!==undefined?[[null,'Differenz zum Budget',a[i]-Math.round(bud(i)),'diff']]:[]),[acc,'Bis dahin',a[i]],['var(--mute)',MS[pp.m],b[i]],...(o.budTotal?[['var(--cO)','Budget',Math.round(bud(i))]]:[])].filter(r=>r[2]!==undefined),dot:a[i]!==undefined?y(a[i]):null}))},
- wdays(svg,o,H){const W=svg.clientWidth||320,B=22,T=14,L=4,A=new Date(o.a+'T00:00'),PA=new Date(o.pa+'T00:00'),acc='var(--cB)';
+ wdays(svg,o,H){const W=svg.clientWidth||320,B=22,T=14,L=4,A=new Date(o.a+'T00:00'),PA=new Date(o.pa+'T00:00'),acc='var(--cR)';
   const sumDay=d=>{const k=ds(d);return S.tx.reduce((s,t)=>s+(t.type==='exp'&&!catById(t.cat).fixed&&t.ts.startsWith(k)?t.amt:0),0)};
   const data=[0,1,2,3,4,5,6].map(i=>({d:addD(A,i),e:sumDay(addD(A,i)),p:sumDay(addD(PA,i))})),perDay=o.budTotal/7;
   const mx=Math.max(1,perDay,...data.map(x=>Math.max(x.e,x.p)))*1.12,cw=(W-L)/7,bw=Math.min(26,cw*.32),y=v=>H-B-(H-T-B)*v/mx,td=ds(new Date());
@@ -691,7 +698,7 @@ const CH={
   if(perDay)g+=`<line x1="${L}" x2="${W}" y1="${y(perDay)}" y2="${y(perDay)}" stroke="var(--cO)" stroke-dasharray="4 4" stroke-width="1.5"/>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
   return data.map((x,j)=>({x:L+cw*j+cw/2,sel:ds(x.d)===td,label:x.d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),rows:[...(perDay?[[null,'Differenz zum Tagesbudget',x.e-Math.round(perDay),'diff']]:[]),[acc,'Ausgaben',x.e],['var(--mute)','Vorwoche',x.p],...(perDay?[['var(--cO)','Budget pro Tag',Math.round(perDay)]]:[])]}))},
- bars(svg,o,H,big){const W=svg.clientWidth||320,B=22,T=14,L=4,acc='var(--cB)';let months=[];
+ bars(svg,o,H,big){const W=svg.clientWidth||320,B=22,T=14,L=4,acc='var(--cR)';let months=[];
   if(o.isM){let q={y:P.y,m:P.m};for(let i=0;i<12;i++){months.unshift({...q});shiftM(q,-1)}}else for(let m=0;m<12;m++)months.push({y:P.y,m});
   const data=months.map(q=>{const k=mkey(q.y,q.m);let e=0,i=0;S.tx.forEach(t=>{if(t.ts.startsWith(k))t.type==='exp'?e+=t.amt:i+=t.amt});const bu=Object.values(budAt(k)).reduce((s,v)=>s+(v||0),0);return{...q,k,e,i,bu}});
   const mx=Math.max(1,...data.map(d=>Math.max(d.e,d.i)))*1.1,cw=(W-L)/12,bw=Math.min(22,cw*.36);
@@ -709,7 +716,7 @@ function drawZoom(){const svg=$('#zSvg'),H=Math.max(240,Math.min(innerHeight*.5,
 function showPt(i){const svg=$('#zSvg'),pts=svg._pts;if(!pts||!pts.length)return;i=Math.max(0,Math.min(pts.length-1,i));const p=pts[i];
   $('#zInfo').innerHTML=`<b>${esc(p.label)}</b>${p.rows.map(([c,l,v,k])=>k==='diff'?`<div class="zd ${v>0?'up':'down'}"><span>${esc(eur(Math.abs(v)))}</span><small>${l.includes('Tages')?(v>0?'über Tagesbudget':'unter Tagesbudget'):(v>0?'über Budget':'unter Budget')}</small></div>`:`<div class="row${k?' zs':''}">${c?`<i style="background:${c}"></i>`:''}<span class="sp">${esc(l)}</span><span class="${k==='saldo'?(v>=0?'down':'up'):''}">${esc(eur(v))}</span></div>`).join('')}`;
   let cur=svg.querySelector('.cursor');if(!cur){cur=document.createElementNS('http://www.w3.org/2000/svg','g');cur.setAttribute('class','cursor');svg.append(cur)}
-  const H=svg.viewBox.baseVal.height;cur.innerHTML=`<line x1="${p.x}" x2="${p.x}" y1="0" y2="${H-22}" stroke="var(--ink)" stroke-width="1" opacity=".35"/>${p.dot!=null?`<circle cx="${p.x}" cy="${p.dot}" r="5" fill="var(--cB)" stroke="var(--card)" stroke-width="2"/>`:''}`}
+  const H=svg.viewBox.baseVal.height;cur.innerHTML=`<line x1="${p.x}" x2="${p.x}" y1="0" y2="${H-22}" stroke="var(--ink)" stroke-width="1" opacity=".35"/>${p.dot!=null?`<circle cx="${p.x}" cy="${p.dot}" r="5" fill="var(--cR)" stroke="var(--card)" stroke-width="2"/>`:''}`}
 function scrub(e){const svg=$('#zSvg'),pts=svg._pts;if(!pts)return;const r=svg.getBoundingClientRect(),vx=(e.clientX-r.left)*svg.viewBox.baseVal.width/r.width;
   let bi=0,bd=1e9;pts.forEach((p,i)=>{const d=Math.abs(p.x-vx);if(d<bd){bd=d;bi=i}});showPt(bi)}
 $('#zSvg').addEventListener('pointerdown',e=>{$('#zSvg').setPointerCapture(e.pointerId);scrub(e)});
