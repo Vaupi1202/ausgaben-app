@@ -197,6 +197,7 @@ nav .thumb{top:5px;bottom:5px;background:var(--fill);box-shadow:none}
 @media (prefers-reduced-motion:reduce){#zoom.on{animation:none}}
 .zhead{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-bottom:6px}.zhead b{font-size:17px}.zhead button{color:var(--acc);font-weight:600;font-size:17px;min-height:44px}
 #zInfo{background:var(--card);border-radius:14px;box-shadow:var(--sh);padding:12px 16px;margin-bottom:14px;min-height:112px;font-variant-numeric:tabular-nums}
+#zInfo .zd{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}#zInfo .zd span{font-size:26px;font-weight:700}#zInfo .zd.down span{color:var(--cG)}#zInfo .zd.up span{color:var(--cR)}#zInfo .zd small{color:var(--mute);font-size:13px}#zInfo .zs{border-top:.5px solid var(--line);margin-top:4px;padding-top:6px}
 #zInfo b{display:block;margin-bottom:6px;font-size:15px}#zInfo .row{font-size:15px;padding:2px 0}#zInfo i{width:12px;height:3px;border-radius:2px;display:inline-block}
 #zSvg{touch-action:none;user-select:none;-webkit-user-select:none}#zSvg text{font-size:12px}
 .chart text{fill:var(--mute);font-size:11px}
@@ -674,7 +675,7 @@ const CH={
   g+=`<path d="${path(b)}" stroke="var(--mute)" fill="none" stroke-width="1.5" opacity=".45"/><path d="${path(a)}" stroke="${acc}" fill="none" stroke-width="2.5"/>`;
   if(a.length)g+=`<circle cx="${x(a.length-1)}" cy="${y(a[a.length-1])}" r="4" fill="${acc}"/>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
-  return[...Array(n)].map((_,i)=>({x:x(i),label:`${i+1}. ${MON[P.m]}`,rows:[[acc,'Bis dahin',a[i]],['var(--mute)',MS[pp.m],b[i]],...(o.budTotal?[['var(--cO)','Budget',Math.round(bud(i))]]:[])].filter(r=>r[2]!==undefined),dot:a[i]!==undefined?y(a[i]):null}))},
+  return[...Array(n)].map((_,i)=>({x:x(i),label:`${i+1}. ${MON[P.m]}`,rows:[...(o.budTotal&&a[i]!==undefined?[[null,'Differenz zum Budget',a[i]-Math.round(bud(i)),'diff']]:[]),[acc,'Bis dahin',a[i]],['var(--mute)',MS[pp.m],b[i]],...(o.budTotal?[['var(--cO)','Budget',Math.round(bud(i))]]:[])].filter(r=>r[2]!==undefined),dot:a[i]!==undefined?y(a[i]):null}))},
  wdays(svg,o,H){const W=svg.clientWidth||320,B=22,T=14,L=4,A=new Date(o.a+'T00:00'),PA=new Date(o.pa+'T00:00'),acc='var(--cB)';
   const sumDay=d=>{const k=ds(d);return S.tx.reduce((s,t)=>s+(t.type==='exp'&&!catById(t.cat).fixed&&t.ts.startsWith(k)?t.amt:0),0)};
   const data=[0,1,2,3,4,5,6].map(i=>({d:addD(A,i),e:sumDay(addD(A,i)),p:sumDay(addD(PA,i))})),perDay=o.budTotal/7;
@@ -683,7 +684,7 @@ const CH={
    g+=`<rect x="${cx-bw-1}" y="${y(x.p)}" width="${bw}" height="${H-B-y(x.p)}" rx="3" fill="var(--mute)" opacity=".3"/><rect x="${cx+1}" y="${y(x.e)}" width="${bw}" height="${H-B-y(x.e)}" rx="3" fill="${acc}"/>${x.e?`<text x="${cx+1+bw/2}" y="${y(x.e)-4}" text-anchor="middle">${Math.round(x.e/100)}</text>`:''}<text x="${cx}" y="${H-6}" text-anchor="middle" ${isT?'style="fill:var(--ink);font-weight:700"':''}>${WD[x.d.getDay()]}</text>`});
   if(perDay)g+=`<line x1="${L}" x2="${W}" y1="${y(perDay)}" y2="${y(perDay)}" stroke="var(--cO)" stroke-dasharray="4 4" stroke-width="1.5"/>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
-  return data.map((x,j)=>({x:L+cw*j+cw/2,sel:ds(x.d)===td,label:x.d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),rows:[[acc,'Ausgaben',x.e],['var(--mute)','Vorwoche',x.p],...(perDay?[['var(--cO)','Budget pro Tag',Math.round(perDay)]]:[])]}))},
+  return data.map((x,j)=>({x:L+cw*j+cw/2,sel:ds(x.d)===td,label:x.d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),rows:[...(perDay?[[null,'Differenz zum Tagesbudget',x.e-Math.round(perDay),'diff']]:[]),[acc,'Ausgaben',x.e],['var(--mute)','Vorwoche',x.p],...(perDay?[['var(--cO)','Budget pro Tag',Math.round(perDay)]]:[])]}))},
  bars(svg,o,H,big){const W=svg.clientWidth||320,B=22,T=14,L=4,acc='var(--cB)';let months=[];
   if(o.isM){let q={y:P.y,m:P.m};for(let i=0;i<12;i++){months.unshift({...q});shiftM(q,-1)}}else for(let m=0;m<12;m++)months.push({y:P.y,m});
   const data=months.map(q=>{const k=mkey(q.y,q.m);let e=0,i=0;S.tx.forEach(t=>{if(t.ts.startsWith(k))t.type==='exp'?e+=t.amt:i+=t.amt});const bu=Object.values(budAt(k)).reduce((s,v)=>s+(v||0),0);return{...q,k,e,i,bu}});
@@ -691,7 +692,7 @@ const CH={
   let g='';data.forEach((d,j)=>{const cx=L+cw*j+cw/2,hE=(H-T-B)*d.e/mx,hI=(H-T-B)*d.i/mx,sel=o.isM&&d.y===P.y&&d.m===P.m;
    g+=`<g ${big?'':`data-gm="${d.y}-${d.m+1}"`} style="cursor:pointer"><rect x="${cx-cw/2}" y="0" width="${cw}" height="${H}" fill="transparent"/><rect x="${cx-bw-1}" y="${H-B-hE}" width="${bw}" height="${hE}" rx="3" fill="${acc}" opacity="${sel||!o.isM?1:.55}"/><rect x="${cx+1}" y="${H-B-hI}" width="${bw}" height="${hI}" rx="3" fill="var(--cG)" opacity=".75"/><text x="${cx}" y="${H-6}" text-anchor="middle" ${sel?'style="fill:var(--ink);font-weight:700"':''}>${MS[d.m].slice(0,cw<26?1:3)}</text></g>`});
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
-  return data.map((d,j)=>({x:L+cw*j+cw/2,sel:d.y===P.y&&d.m===P.m,label:`${MON[d.m]} ${d.y}`,rows:[[acc,'Ausgaben',d.e],['var(--cG)','Einnahmen',d.i],['var(--ink)','Saldo',d.i-d.e],...(d.bu?[['var(--cO)','Budget',d.bu]]:[])]}))}};
+  return data.map((d,j)=>({x:L+cw*j+cw/2,sel:d.y===P.y&&d.m===P.m,label:`${MON[d.m]} ${d.y}`,rows:[...(d.bu?[[null,'Differenz zum Budget',d.e-d.bu,'diff']]:[]),[acc,'Ausgaben',d.e],['var(--cG)','Einnahmen',d.i],...(d.bu?[['var(--cO)','Budget',d.bu]]:[]),[null,'Saldo',d.i-d.e,'saldo']]}))}};
 const ZT={cum:'Verlauf im Monat',wdays:'Tage',bars:'Monate'};
 function drawCharts(o){lastChart=o;for(const[id,H]of[['cum',190],['wdays',170],['bars',170]]){const el=$('#'+id);if(el)CH[id](el,o,H)}}
 /* full screen chart with scrubbing */
@@ -700,7 +701,7 @@ function openZoom(k){if(!lastChart||!CH[k])return;ZK=k;const z=$('#zoom');z.clas
 function drawZoom(){const svg=$('#zSvg'),H=Math.max(240,Math.min(innerHeight*.5,420));svg.style.height=H+'px';const pts=CH[ZK](svg,lastChart,H,true);svg._pts=pts;
   const si=pts.findIndex(p=>p.sel),today=ZK==='cum'?pts.filter(p=>p.dot!=null).length-1:si;showPt(today>=0?today:pts.length-1)}
 function showPt(i){const svg=$('#zSvg'),pts=svg._pts;if(!pts||!pts.length)return;i=Math.max(0,Math.min(pts.length-1,i));const p=pts[i];
-  $('#zInfo').innerHTML=`<b>${esc(p.label)}</b>${p.rows.map(([c,l,v])=>`<div class="row"><i style="background:${c}"></i><span class="sp">${esc(l)}</span><span>${esc(eur(v))}</span></div>`).join('')}`;
+  $('#zInfo').innerHTML=`<b>${esc(p.label)}</b>${p.rows.map(([c,l,v,k])=>k==='diff'?`<div class="zd ${v>0?'up':'down'}"><span>${esc(eur(Math.abs(v)))}</span><small>${l.includes('Tages')?(v>0?'über Tagesbudget':'unter Tagesbudget'):(v>0?'über Budget':'unter Budget')}</small></div>`:`<div class="row${k?' zs':''}">${c?`<i style="background:${c}"></i>`:''}<span class="sp">${esc(l)}</span><span class="${k==='saldo'?(v>=0?'down':'up'):''}">${esc(eur(v))}</span></div>`).join('')}`;
   let cur=svg.querySelector('.cursor');if(!cur){cur=document.createElementNS('http://www.w3.org/2000/svg','g');cur.setAttribute('class','cursor');svg.append(cur)}
   const H=svg.viewBox.baseVal.height;cur.innerHTML=`<line x1="${p.x}" x2="${p.x}" y1="0" y2="${H-22}" stroke="var(--ink)" stroke-width="1" opacity=".35"/>${p.dot!=null?`<circle cx="${p.x}" cy="${p.dot}" r="5" fill="var(--cB)" stroke="var(--card)" stroke-width="2"/>`:''}`}
 function scrub(e){const svg=$('#zSvg'),pts=svg._pts;if(!pts)return;const r=svg.getBoundingClientRect(),vx=(e.clientX-r.left)*svg.viewBox.baseVal.width/r.width;
