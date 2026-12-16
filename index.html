@@ -20,6 +20,7 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;letter-spacing:-.01em;overflow-x:clip;-webkit-font-smoothing:antialiased}
+html{touch-action:manipulation}
 button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 input,select{font-size:17px}
@@ -361,7 +362,7 @@ details li{margin:5px 0}
     <button class="item link" id="resetDemo">Neue Beispieldaten erzeugen</button>
     <button class="item bad" id="wipe">Alles löschen</button>
   </div>
-  <p class="note" style="text-align:center;margin-top:24px">Version 0.13 · Beispielversion</p>
+  <p class="note" style="text-align:center;margin-top:24px">Version 0.14 · Beispielversion</p>
 </section>
 </main>
 <nav id="nav">
@@ -521,10 +522,10 @@ function renderAdd(){drawAmt();drawBottom()}
 function todayLeft(){const BU=budAt(mkey(new Date().getFullYear(),new Date().getMonth())),bud=S.cats.exp.filter(c=>!c.fixed&&BU[c.id]);if(!bud.length)return null;
   const ids=new Set(bud.map(c=>c.id)),total=bud.reduce((s,c)=>s+BU[c.id],0),now=new Date(),mk=mkey(now.getFullYear(),now.getMonth()),td=ds(now);
   let before=0,today=0;S.tx.forEach(t=>{if(t.type!=='exp'||!ids.has(t.cat)||!t.ts.startsWith(mk))return;if(t.ts<td)before+=t.amt;else if(t.ts.startsWith(td))today+=t.amt});
-  const daysLeft=dim(now.getFullYear(),now.getMonth())-now.getDate()+1;return Math.round(Math.max(0,total-before)/daysLeft-today)}
+  const daysLeft=dim(now.getFullYear(),now.getMonth())-now.getDate()+1;todayLeft.day=Math.round(Math.max(0,total-before)/daysLeft);return Math.round(Math.max(0,total-before)/daysLeft-today)}
 function drawAmt(){let s=F.amt||'0';const[a,b]=s.split(','),ints=(+a||0).toLocaleString('de-DE');
   const el=$('#amt');el.textContent=ints+(s.includes(',')?','+(b||''):'');el.classList.toggle('empty',!F.amt);
-  const tl=F.id?null:todayLeft(),kind=$('#addKind');kind.textContent=F.id?'Eintrag bearbeiten':tl===null?'':tl>=0?`Heute noch ${eur(tl)} frei`:`Heute ${eur(-tl)} über Tagesbudget`;kind.hidden=!kind.textContent;kind.classList.toggle('over',tl!==null&&tl<0);
+  const tl=F.id?null:todayLeft(),kind=$('#addKind');kind.textContent=F.id?'Eintrag bearbeiten':tl===null?'':tl>=0?`Heute noch ${eur(tl)} von ${eur0(todayLeft.day)} frei`:`Heute ${eur(-tl)} über Tagesbudget`;kind.hidden=!kind.textContent;kind.classList.toggle('over',tl!==null&&tl<0);
   const len=el.textContent.length;el.style.fontSize=`min(150px, ${F.cat||F.id||!kind.hidden?62:80}cqh, ${(100/(len*.56+.8)).toFixed(1)}cqw)`;
   $('#amtWrap').classList.toggle('inc',F.type==='inc');
   const c=F.cat&&catById(F.cat);$('#addSum').textContent=c?c.name+(F.sub?' · '+F.sub:''):'';
@@ -646,7 +647,7 @@ function renderStats(){
   h+=`</div><div class="kpis">
    <div class="card kpi t-g"><div class="l">Einnahmen</div><div class="v">${esc(eur0(sIn))}</div></div>
    <div class="card kpi ${sIn-sEx>=0?'t-g':'t-r'}"><div class="l">Saldo</div><div class="v ${sIn-sEx>=0?'down':'up'}">${esc(eur0(sIn-sEx))}</div><div class="d mute">${sIn?`Sparquote ${Math.round((sIn-sEx)/sIn*100)} %`:''}</div></div>
-   <div class="card kpi t-b"><div class="l">Pro Tag</div><div class="v">${esc(eur(elapsed?Math.round(sEx/elapsed):0))}</div><div class="d mute">über ${elapsed} ${elapsed===1?'Tag':'Tage'}</div></div>
+   <div class="card kpi t-b"><div class="l">Budget pro Tag</div>${(()=>{const fix=isW?budTotal/7:(budTotal-budFix)/days,tl=cur&&todayLeft()!==null?todayLeft.day:null;return budTotal?`<div class="v">${esc(eur0(Math.round(fix)))}<span class="small mute" style="font-weight:500"> fest</span></div><div class="d mute">${tl!==null?`heute ${esc(eur0(tl))} mitlaufend`:'ohne Fixkosten'}</div>`:'<div class="v">–</div><div class="d mute">kein Budget</div>'})()}</div>
    <div class="card kpi ${delta>0?'t-o':'t-g'}"><div class="l">vs. ${prevLabel}${cur?(isM?` bis ${now.getDate()}.`:' bis heute'):''}</div><div class="v ${delta>0?'up':delta<0?'down':''}">${delta===null?'–':(delta>0?'+':'')+delta+' %'}</div><div class="d mute">${pEx?esc(eur0(pEx))+' damals':'keine Daten'}</div></div></div>`;
   // chart
   if(isM){h+=`<h2>Verlauf im Monat</h2><div class="card zc" data-zoom="cum"><button class="zbtn" data-zoom="cum" aria-label="Groß anzeigen"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button><svg class="chart" id="cum" height="190"></svg><div class="legend"><span><i style="background:var(--cR)"></i>${MS[P.m]}</span><span><i style="background:var(--mute);opacity:.45"></i>${prevLabel}</span>${budTotal?'<span><i style="background:var(--cO)"></i>Budget</span>':''}</div></div>`}
