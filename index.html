@@ -338,7 +338,7 @@ details li{margin:5px 0}
     <button class="item link" id="resetDemo">Neue Beispieldaten erzeugen</button>
     <button class="item bad" id="wipe">Alles löschen</button>
   </div>
-  <p class="note" style="text-align:center;margin-top:24px">Version 0.9.8 · Beispielversion</p>
+  <p class="note" style="text-align:center;margin-top:24px">Version 0.9.9 · Beispielversion</p>
 </section>
 </main>
 <nav id="nav">
@@ -368,6 +368,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const mkey=(y,m)=>`${y}-${pad(m+1)}`;
 // budgets per month: S.budgets is the base, S.bh[month] holds changes valid from that month on
 const budAt=mk=>{const k=Object.keys(S.bh||{}).filter(x=>x<=mk).sort().pop();return k?S.bh[k]:S.budgets};
+const ROLL_DEF=/urlaub|reise|freizeit|klamott|kleid|shopping|pflege|friseur|geschenk|auto|kfz/i;
 const allBud=()=>[S.budgets,...Object.values(S.bh||{})];
 // rollover: what was left (or overspent) in the months since the switch was turned on carries into month mk
 function carryOf(c,mk){if(!c.roll)return 0;let[y,m]=c.roll.split('-').map(Number);m--;let sum=0;
@@ -401,7 +402,7 @@ const os=(n,m)=>idb.transaction(n,m).objectStore(n);
 async function dbTx(fn){if(!idb)return;await new Promise((ok,no)=>{const t=idb.transaction(['tx','kv'],'readwrite');fn(t.objectStore('tx'),t.objectStore('kv'));t.oncomplete=ok;t.onerror=()=>no(t.error)})}
 const saveTx=t=>dbTx(s=>s.put(t)).catch(err);
 const delTx=id=>dbTx(s=>s.delete(id)).catch(err);
-const metaOf=()=>({v:3,cats:S.cats,budgets:S.budgets,bh:S.bh,plan:S.plan,demo:S.demo,look:S.look,onlyStats:S.onlyStats,mm:S.mm});
+const metaOf=()=>({v:3,cats:S.cats,budgets:S.budgets,bh:S.bh,plan:S.plan,rollInit:S.rollInit,demo:S.demo,look:S.look,onlyStats:S.onlyStats,mm:S.mm});
 const saveMeta=()=>dbTx((s,k)=>k.put(metaOf(),'meta')).catch(err);
 async function replaceAll(){await dbTx((s,k)=>{s.clear();S.tx.forEach(t=>s.put(t));k.put(metaOf(),'meta')}).catch(err)}
 function err(e){console.error(e);toast('Speichern fehlgeschlagen')}
@@ -847,7 +848,7 @@ async function importRows(rows,fname){
   for(const r of rows.slice(1)){const d=toDate(r[c.d]);let amt=typeof r[c.amt]==='number'?Math.round(r[c.amt]*100):parseAmt(r[c.amt]);if(!d||!amt)continue;
     const ty=norm(r[c.typ]??''),type=/^(ein|inc|einnahme)/.test(ty)?'inc':/^(ausg|exp)/.test(ty)?'exp':(amt<0?'exp':'exp');amt=Math.abs(amt);
     const cn=String(r[c.cat]??'').trim()||'Sonstiges';let L=S.cats[type],cat=L.find(x=>norm(x.name)===norm(cn));
-    if(!cat){cat={id:(type==='exp'?'e':'i')+uid(),name:cn,subs:[],color:colorFor(L.length+(fresh?0:7)),fixed:type==='exp'&&FIXED.test(cn)};L.push(cat);newCats.add(cn)}
+    if(!cat){cat={id:(type==='exp'?'e':'i')+uid(),name:cn,subs:[],color:colorFor(L.length+(fresh?0:7)),fixed:type==='exp'&&FIXED.test(cn),roll:type==='exp'&&!FIXED.test(cn)&&ROLL_DEF.test(cn)?mkey(new Date().getFullYear(),new Date().getMonth()):undefined};L.push(cat);newCats.add(cn)}
     let sub=String(r[c.sub]??'').trim();const pm=sub.match(/^(.+?)\s*\((.+)\)$/),orig=sub;if(pm&&norm(pm[1])===norm(cat.name))sub=pm[2].trim();if(c.acc>=0&&r[c.acc]){const a=String(r[c.acc]).trim();accN[a]=(accN[a]||0)+1}
     if(sub){const ex=cat.subs.find(s=>norm(s)===norm(sub));if(ex)sub=ex;else cat.subs.push(sub);if(orig!==sub)subMap[cat.id+'|'+sub]=orig}
     const t={id:uid()+out.length,ts:isoLocal(d),type,cat:cat.id,sub,amt,note:String(r[c.note]??'').trim()};if(isMM)t.src='mm';out.push(t)}
@@ -892,6 +893,8 @@ function boot(){$('#demoNote').hidden=!S.demo;show(cur,false)}
   if(idb){try{meta=await rq(os('kv','readonly').get('meta'));if(meta)S={...meta,tx:await rq(os('tx','readonly').getAll())}}catch(e){meta=null}}
   if(meta&&!meta.v){S.cats.exp.forEach((c,i)=>c.color=colorFor(i));S.cats.inc.forEach((c,i)=>c.color=colorFor(i+3));saveMeta()}
   if(meta&&(meta.v||0)<3){S.look='auto';saveMeta()}
+  // one-time default: rollover for irregular spending (travel, leisure, clothes, care, gifts, car); can be switched per category
+  if(!S.rollInit){const n=new Date(),k=mkey(n.getFullYear(),n.getMonth());S.cats.exp.forEach(c=>{if(!c.fixed&&c.roll===undefined&&ROLL_DEF.test(c.name))c.roll=k});S.rollInit=1;saveMeta()}
   if(!meta){S=demoData();S.look='auto';await replaceAll()}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   applyLook();cur=location.hash?fromHash():(S.onlyStats?'stats':'add');if(S.onlyStats&&cur==='add')cur='stats';boot();
